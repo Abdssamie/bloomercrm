@@ -36,3 +36,92 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# Project Standards & Guidelines
+
+## Overview
+
+**Bloomshine Revenue Ops** (`buildbreak`) is a multi-tenant influencer marketing agency revenue operations CRM built for Build Break (`https://buildbreak.sh`).
+
+- **Stack:** Next.js 16 (App Router, Turbopack), React 19, TypeScript (strict), Tailwind CSS v4, shadcn/ui (`new-york` style), Convex (`^1.51.2`), WorkOS AuthKit (`@convex-dev/workos-authkit` + `@workos-inc/authkit-nextjs`), Composio (`@composio/convex`).
+- **Package manager:** **`pnpm`** — always use `pnpm` (`pnpm add`, `pnpm typecheck`, `pnpm lint`, `pnpm dev`). Do not introduce `npm`/`yarn` lockfiles.
+- **Node:** `>=22.0.0`.
+
+## Repository Layout
+
+- `app/` — App Router routes, auth handlers (`/sign-in`, `/sign-up`, `/sign-out`, `/callback`, `/auth-error`), global CSS theme (`app/globals.css`), and root layout (`app/layout.tsx`).
+- `components/` — Shared layout (`layouts/base-layout.tsx`, `app-sidebar.tsx`, `site-header.tsx`, `command-search.tsx`), providers (`ConvexClientProvider.tsx`, `workspace-context.tsx`), feature views (e.g., `components/settings/`), and shadcn primitives (`components/ui/`).
+- `convex/` — Schema (`schema.ts`), shared auth/helpers (`lib/auth.ts`), shared validators (`lib/validators.ts`), domain modules (`workspaces.ts`, `brands.ts`, `creators.ts`, `campaigns.ts`, `deals.ts`, `contracts.ts`, `tasks.ts`, `emailTemplates.ts`, `files.ts`, `revenueOps.ts`), integrations (`auth.ts`, `auth.config.ts`, `composio.ts`, `composioJobs.ts`, `http.ts`, `crons.ts`).
+- `hooks/` — Custom hooks (`use-mobile.ts`, `use-circular-transition.ts`).
+- `lib/` — Shared utilities (`utils.ts`, `auth-redirect.ts`).
+- `proxy.ts` — Next.js 16 auth proxy (`authkitProxy`), replacing deprecated `middleware.ts`.
+- `hackathon.md` — Evidence-based Build Break log (see `.agents/skills/buildbreak/SKILL.md`).
+
+## TypeScript Standards
+
+- **Never use `any`.** Use proper types, `Doc<"table">` / `Id<"table">` from `@/convex/_generated/dataModel`, `Infer<typeof validator>` from `convex/lib/validators.ts`, or `unknown` with narrowing.
+- Keep `strict: true` clean across both the app and `convex/` (`pnpm typecheck`).
+- Prefer shared validator definitions in `convex/lib/validators.ts` as the single source of truth for enums and nested object shapes.
+
+## React & Next.js Conventions
+
+- **Never call `setState` inside `useEffect`.**
+- **Minimize `useEffect`.** Use it only to synchronize with external systems (as `WorkspaceProvider` does once per authenticated session using a `useRef` guard).
+- Derive state during render (or `useMemo` when genuinely needed) and put event logic inside event handlers.
+- Use `useSyncExternalStore` for browser subscriptions (`localStorage`, media queries) with SSR-safe server snapshots (see `components/workspace-context.tsx` and `hooks/use-mobile.ts`).
+- **Next.js 16 routing & auth:**
+  - Keep request auth protection in `proxy.ts` using `authkitProxy` (do not recreate `middleware.ts` or use deprecated `authkitMiddleware`).
+  - Always sanitize redirect targets with `sanitizeReturnTo` in `lib/auth-redirect.ts`.
+  - Keep `/`, `/sign-in`, `/sign-up`, `/sign-out`, `/callback`, and `/auth-error` listed in `unauthenticatedPaths` in `proxy.ts`.
+
+## UI, Styling & Design System
+
+- **Do not hand-roll custom UI primitives.** Reuse existing components in `components/ui/`, port from the project's shadcn baseline (`convex-zen`), or install via the shadcn CLI / docs. Ask the user before introducing a new UI library or bespoke primitive.
+- **Dashboard shell:** Wrap app pages in `BaseLayout` (`components/layouts/base-layout.tsx`), which provides the `inset` `AppSidebar`, `SidebarInset`, and `SiteHeader`.
+- **Theme:** Use only the Tailwind v4 OKLCH CSS variables defined in `app/globals.css` (`bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, `border-border`, `bg-primary`, `bg-destructive`, etc.) and configured fonts (`Poppins` sans, `Merriweather` serif, `JetBrains Mono` mono). Support both light and dark modes.
+- **Visual restraint:**
+  - No emojis in UI copy, navigation, badges, or headings.
+  - No childish/decorative icons or heavy color variation; keep surfaces neutral and reserve `primary`/`destructive` for clear actions and states.
+  - Use **`lucide-react`** as the single icon library.
+  - Use `sonner` (`<Toaster />` in `app/layout.tsx`) for toast notifications.
+- Note: `components.json` still references `tailwind.config.ts`, though Tailwind v4 is configured directly in `app/globals.css` via `@import "tailwindcss"` and `@theme inline`.
+- Mark interactive client components and Radix UI wrappers with `"use client";`.
+
+## Convex Backend & Multi-Tenancy
+
+- Follow the version-matched docs in `node_modules/convex/docs/what-to-use-when.md` before changing backend code.
+- **Explicit table names:** Always pass the table name to `ctx.db` operations (`ctx.db.get("table", id)`, `ctx.db.patch("table", id, ...)`, `ctx.db.delete("table", id)`).
+- **Authorization & tenant isolation:**
+  - Never trust a client-supplied `userId`. Derive identity from `ctx.auth.getUserIdentity()`.
+  - Scope every workspace query/mutation through `requireWorkspaceMember(ctx, workspaceId)` or `requireWorkspaceAdmin(ctx, workspaceId)` in `convex/lib/auth.ts`.
+  - Verify cross-table foreign keys belong to the same `workspaceId` before linking or mutating.
+- **Safe updates:** Wrap partial update objects in `omitUndefined(...)` from `convex/lib/auth.ts` so omitted fields are not deleted by `ctx.db.patch`.
+- **Server-owned calculations:** Recompute derived business values server-side (e.g., `computeAgencyMargin` for deal margins).
+- **Bounded reads:** Never collect unbounded tables in queries. Use `.withIndex(...)` with `.paginate()` or `.take(...)`, and search indexes (`search_name`, `search_display_name`, `search_title`) for text search.
+- **File storage:** Use `convex/files.ts` (`generateUploadUrl`, `attachInvoiceFile`, `attachContractFile`) for invoices and contracts.
+- **Environment variables:** Declare backend env vars in `convex/convex.config.ts` (`defineApp({ env })`) and access them typed via `./_generated/server`. Keep optional integration vars (`COMPOSIO_*`, `WORKOS_ACTION_SECRET`) `v.optional(v.string())` so deployments work before optional keys are set.
+- **Integrations:**
+  - **WorkOS AuthKit:** User lifecycle sync runs through `convex/auth.ts` (`authKitEvent` + `/workos/webhook`) and client session bootstrap via `WorkspaceProvider` (`syncCurrentUser` + `ensureDefault`).
+  - **Composio:** Keep email connect flows scoped to `"gmail" | "outlook"` and always validate callback URLs with `assertAllowedCallbackUrl` (server-side `composio.createConnectLink` does not validate them automatically). Maintenance crons live in `convex/crons.ts` and `convex/composioJobs.ts`.
+- **Tooling philosophy:** Before building custom tools or infrastructure from scratch, consider existing prebuilt or open-source alternatives and confirm with the user.
+
+## Security & Secrets
+
+- Never read, print, hardcode, or commit `.env.local` or any API keys, webhook secrets, or tokens. Keep `.env.example` limited to variable names and comments.
+- Do not include personal email addresses, secrets, or local machine paths in `hackathon.md` or committed docs.
+
+## Build Break & Git Workflow
+
+- **Do not commit or push** unless the user explicitly asks. Never push to the remote repository until the user confirms the changes work and are ready.
+- Keep `hackathon.md` accurate and updated from checked-in code/config evidence only (follow `.agents/skills/buildbreak/SKILL.md`). Only list partners from `.agents/skills/buildbreak/references/partners.md`.
+- Preserve the auto-managed `convex-agent-rules`, `nextjs-agent-rules`, and `nextjs-agent-upgrade` blocks at the top of this file.
+
+## Verification
+
+Run these before finishing changes:
+
+```bash
+pnpm typecheck && pnpm lint && npx next build
+```
+
+For backend-only edits, confirm `convex dev` stays clean alongside `pnpm typecheck && pnpm lint`. For UI or auth flow edits, also smoke-check the affected routes against the running dev server (`http://localhost:3000`).

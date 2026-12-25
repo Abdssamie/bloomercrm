@@ -2,11 +2,13 @@
 
 import {
   AuthKitProvider,
+  Impersonation,
   useAccessToken,
   useAuth,
 } from "@workos-inc/authkit-nextjs/components";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { type ReactNode, useCallback, useState } from "react";
+import { WorkspaceProvider } from "@/components/workspace-context";
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 
@@ -20,13 +22,19 @@ export default function ConvexClientProvider({
   );
 
   if (!convex) {
-    return <AuthKitProvider>{children}</AuthKitProvider>;
+    return (
+      <AuthKitProvider>
+        <Impersonation />
+        {children}
+      </AuthKitProvider>
+    );
   }
 
   return (
     <AuthKitProvider>
+      <Impersonation />
       <ConvexProviderWithAuth client={convex} useAuth={useAuthFromAuthKit}>
-        {children}
+        <WorkspaceProvider>{children}</WorkspaceProvider>
       </ConvexProviderWithAuth>
     </AuthKitProvider>
   );

@@ -1,10 +1,18 @@
-import { authkitMiddleware } from "@workos-inc/authkit-nextjs";
+import { authkitProxy } from "@workos-inc/authkit-nextjs";
 
-export default authkitMiddleware({
+export default authkitProxy({
   middlewareAuth: {
     enabled: true,
-    unauthenticatedPaths: ["/", "/sign-in", "/sign-up", "/callback"],
+    unauthenticatedPaths: [
+      "/",
+      "/sign-in",
+      "/sign-up",
+      "/sign-out",
+      "/callback",
+      "/auth-error",
+    ],
   },
+  signUpPaths: ["/sign-up"],
 });
 
 export const config = {

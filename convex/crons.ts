@@ -10,4 +10,18 @@ crons.cron(
   {},
 );
 
+crons.interval(
+  "expire stale Composio connections",
+  { minutes: 10 },
+  internal.composioJobs.expireStaleConnections,
+  {},
+);
+
+crons.interval(
+  "prune old Composio trigger events",
+  { hours: 24 },
+  internal.composioJobs.pruneTriggerEvents,
+  {},
+);
+
 export default crons;

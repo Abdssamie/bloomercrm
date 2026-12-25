@@ -11,6 +11,8 @@
 import type * as auth from "../auth.js";
 import type * as brands from "../brands.js";
 import type * as campaigns from "../campaigns.js";
+import type * as composio from "../composio.js";
+import type * as composioJobs from "../composioJobs.js";
 import type * as contracts from "../contracts.js";
 import type * as creators from "../creators.js";
 import type * as crons from "../crons.js";
@@ -34,6 +36,8 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   brands: typeof brands;
   campaigns: typeof campaigns;
+  composio: typeof composio;
+  composioJobs: typeof composioJobs;
   contracts: typeof contracts;
   creators: typeof creators;
   crons: typeof crons;
@@ -76,4 +80,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   workOSAuthKit: import("@convex-dev/workos-authkit/_generated/component.js").ComponentApi<"workOSAuthKit">;
+  composio: import("@composio/convex/_generated/component.js").ComponentApi<"composio">;
 };

@@ -1,32 +1,26 @@
+import { Suspense } from "react";
 import { BaseLayout } from "@/components/layouts/base-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SettingsView } from "@/components/settings/settings-view";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function SettingsFallback() {
+  return (
+    <div className="space-y-4 px-4 lg:px-6">
+      <Skeleton className="h-10 w-64" />
+      <Skeleton className="h-56 w-full" />
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   return (
     <BaseLayout
       title="Settings"
-      description="Workspace members and authentication"
+      description="Account, workspace, and team access"
     >
-      <div className="px-4 lg:px-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Settings</CardTitle>
-            <CardDescription>
-              Backed by convex/workspaces.ts and WorkOS AuthKit webhooks in
-              convex/auth.ts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-muted-foreground text-sm">
-            No settings configured yet.
-          </CardContent>
-        </Card>
-      </div>
+      <Suspense fallback={<SettingsFallback />}>
+        <SettingsView />
+      </Suspense>
     </BaseLayout>
   );
 }

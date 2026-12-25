@@ -1,13 +1,14 @@
 "use client";
 
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
+import { useConvexAuth, useQuery } from "convex/react";
 import {
   Building2,
   CircleUser,
   EllipsisVertical,
   LogIn,
   LogOut,
-  Settings,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,6 +27,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { api } from "@/convex/_generated/api";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -37,6 +39,11 @@ function getInitials(name: string): string {
 export function NavUser() {
   const { isMobile } = useSidebar();
   const { user, loading, signOut } = useAuth();
+  const { isAuthenticated } = useConvexAuth();
+  const syncedUser = useQuery(
+    api.auth.getCurrentUser,
+    isAuthenticated ? {} : "skip",
+  );
 
   if (!loading && !user) {
     return (
@@ -61,11 +68,12 @@ export function NavUser() {
   }
 
   const displayName =
+    syncedUser?.name ||
     [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
     user?.email ||
     "Account";
-  const email = user?.email ?? "Loading session";
-  const avatarUrl = user?.profilePictureUrl ?? "";
+  const email = syncedUser?.email ?? user?.email ?? "Loading session";
+  const avatarUrl = syncedUser?.avatarUrl ?? user?.profilePictureUrl ?? "";
   const initials = getInitials(displayName);
 
   return (
@@ -121,21 +129,21 @@ export function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/settings">
+                <Link href="/settings?tab=account">
                   <CircleUser />
                   Account
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/settings">
+                <Link href="/settings?tab=workspace">
                   <Building2 />
                   Workspace
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/settings">
-                  <Settings />
-                  Settings
+                <Link href="/settings?tab=members">
+                  <Users />
+                  Members
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -143,7 +151,7 @@ export function NavUser() {
             <DropdownMenuItem
               className="cursor-pointer"
               onClick={() => {
-                void signOut();
+                void signOut({ returnTo: "/" });
               }}
             >
               <LogOut />
