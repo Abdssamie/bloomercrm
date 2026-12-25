@@ -102,3 +102,39 @@ export function omitUndefined<T extends Record<string, unknown>>(
   }
   return result;
 }
+
+export function applyClearFields<
+  T extends Record<string, unknown>,
+  K extends keyof T & string,
+>(
+  patch: Partial<T>,
+  clearFields: readonly K[] | undefined,
+): Partial<T> {
+  if (!clearFields || clearFields.length === 0) {
+    return patch;
+  }
+  const next: Partial<T> = { ...patch };
+  for (const field of clearFields) {
+    next[field] = undefined;
+  }
+  return next;
+}
+
+const DEAL_WORKFLOW_RANK: Record<string, number> = {
+  drafting: 0,
+  contract_sent: 1,
+  contract_signed: 2,
+  product_shipped: 3,
+  draft_received: 4,
+  live: 5,
+  completed: 6,
+};
+
+export function canAdvanceDealWorkflow(
+  currentStatus: string,
+  targetStatus: string,
+): boolean {
+  const currentRank = DEAL_WORKFLOW_RANK[currentStatus] ?? -1;
+  const targetRank = DEAL_WORKFLOW_RANK[targetStatus] ?? -1;
+  return targetRank > currentRank;
+}

@@ -3,8 +3,10 @@
 import {
   Building2,
   CheckSquare,
+  FileCode2,
   FileText,
   Handshake,
+  Inbox,
   LayoutDashboard,
   Mail,
   Megaphone,
@@ -122,6 +124,18 @@ const SEARCH_ITEMS: SearchItem[] = [
   { title: "Contracts", url: "/contracts", group: "Operations", icon: FileText },
   { title: "Tasks", url: "/tasks", group: "Operations", icon: CheckSquare },
   { title: "Templates", url: "/templates", group: "System", icon: Mail },
+  {
+    title: "Document Templates",
+    url: "/templates?tab=documents",
+    group: "System",
+    icon: FileCode2,
+  },
+  {
+    title: "Connected Inboxes",
+    url: "/templates?tab=inboxes",
+    group: "System",
+    icon: Inbox,
+  },
   { title: "Settings", url: "/settings", group: "System", icon: Settings },
 ];
 

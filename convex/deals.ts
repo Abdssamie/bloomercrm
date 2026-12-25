@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import {
+  applyClearFields,
   computeAgencyMargin,
   omitUndefined,
   requireWorkspaceMember,
@@ -166,6 +167,23 @@ export const update = mutation({
     usageRights: v.optional(v.string()),
     exclusivity: v.optional(v.string()),
     revisionPolicy: v.optional(v.string()),
+    clearFields: v.optional(
+      v.array(
+        v.union(
+          v.literal("brandPrice"),
+          v.literal("creatorPayout"),
+          v.literal("invoiceNumber"),
+          v.literal("invoiceDueDate"),
+          v.literal("invoicePaidAt"),
+          v.literal("deliverablesSummary"),
+          v.literal("timelines"),
+          v.literal("paymentTerms"),
+          v.literal("usageRights"),
+          v.literal("exclusivity"),
+          v.literal("revisionPolicy"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -174,30 +192,43 @@ export const update = mutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "Deal not found" });
     }
 
-    const nextBrandPrice =
-      args.brandPrice !== undefined ? args.brandPrice : deal.brandPrice;
-    const nextCreatorPayout =
-      args.creatorPayout !== undefined ? args.creatorPayout : deal.creatorPayout;
+    const cleared = new Set(args.clearFields ?? []);
+    const nextBrandPrice = cleared.has("brandPrice")
+      ? undefined
+      : args.brandPrice !== undefined
+        ? args.brandPrice
+        : deal.brandPrice;
+    const nextCreatorPayout = cleared.has("creatorPayout")
+      ? undefined
+      : args.creatorPayout !== undefined
+        ? args.creatorPayout
+        : deal.creatorPayout;
 
-    const patch: Partial<Doc<"deals">> = omitUndefined({
-      name: args.name,
-      brandPrice: args.brandPrice,
-      creatorPayout: args.creatorPayout,
-      invoiceNumber: args.invoiceNumber,
-      invoiceStatus: args.invoiceStatus,
-      invoiceDueDate: args.invoiceDueDate,
-      invoicePaidAt: args.invoicePaidAt,
-      shortlistStatus: args.shortlistStatus,
-      workflowStatus: args.workflowStatus,
-      deliverablesSummary: args.deliverablesSummary,
-      timelines: args.timelines,
-      paymentTerms: args.paymentTerms,
-      usageRights: args.usageRights,
-      exclusivity: args.exclusivity,
-      revisionPolicy: args.revisionPolicy,
-      agencyMargin: computeAgencyMargin(nextBrandPrice, nextCreatorPayout),
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"deals">> = applyClearFields(
+      omitUndefined({
+        name: args.name,
+        brandPrice: args.brandPrice,
+        creatorPayout: args.creatorPayout,
+        invoiceNumber: args.invoiceNumber,
+        invoiceStatus: args.invoiceStatus,
+        invoiceDueDate: args.invoiceDueDate,
+        invoicePaidAt: args.invoicePaidAt,
+        shortlistStatus: args.shortlistStatus,
+        workflowStatus: args.workflowStatus,
+        deliverablesSummary: args.deliverablesSummary,
+        timelines: args.timelines,
+        paymentTerms: args.paymentTerms,
+        usageRights: args.usageRights,
+        exclusivity: args.exclusivity,
+        revisionPolicy: args.revisionPolicy,
+        agencyMargin: computeAgencyMargin(nextBrandPrice, nextCreatorPayout),
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
+    if (cleared.has("brandPrice") || cleared.has("creatorPayout")) {
+      patch.agencyMargin = computeAgencyMargin(nextBrandPrice, nextCreatorPayout);
+    }
 
     if (patch.name !== undefined) {
       const trimmed = patch.name.trim();
@@ -277,26 +308,48 @@ export const remove = mutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "Deal not found" });
     }
 
-    const contracts = await ctx.db
-      .query("contracts")
-      .withIndex("by_workspace_deal", (q) =>
-        q.eq("workspaceId", args.workspaceId).eq("dealId", args.dealId),
-      )
-      .take(50);
-
-    for (const contract of contracts) {
-      await ctx.db.delete("contracts", contract._id);
+    while (true) {
+      const contracts = await ctx.db
+        .query("contracts")
+        .withIndex("by_workspace_deal", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("dealId", args.dealId),
+        )
+        .take(50);
+      if (contracts.length === 0) {
+        break;
+      }
+      for (const contract of contracts) {
+        if (contract.draftStorageId) {
+          await ctx.storage.delete(contract.draftStorageId);
+        }
+        if (contract.signedStorageId) {
+          await ctx.storage.delete(contract.signedStorageId);
+        }
+        await ctx.db.delete("contracts", contract._id);
+      }
     }
 
-    const tasks = await ctx.db
-      .query("tasks")
-      .withIndex("by_workspace_deal", (q) =>
-        q.eq("workspaceId", args.workspaceId).eq("dealId", args.dealId),
-      )
-      .take(100);
+    const now = Date.now();
+    while (true) {
+      const tasks = await ctx.db
+        .query("tasks")
+        .withIndex("by_workspace_deal", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("dealId", args.dealId),
+        )
+        .take(50);
+      if (tasks.length === 0) {
+        break;
+      }
+      for (const task of tasks) {
+        await ctx.db.patch("tasks", task._id, {
+          dealId: undefined,
+          updatedAt: now,
+        });
+      }
+    }
 
-    for (const task of tasks) {
-      await ctx.db.patch("tasks", task._id, { dealId: undefined, updatedAt: Date.now() });
+    if (deal.invoiceStorageId) {
+      await ctx.storage.delete(deal.invoiceStorageId);
     }
 
     await ctx.db.delete("deals", args.dealId);

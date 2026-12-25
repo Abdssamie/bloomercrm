@@ -2,7 +2,11 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { omitUndefined, requireWorkspaceMember } from "./lib/auth";
+import {
+  applyClearFields,
+  omitUndefined,
+  requireWorkspaceMember,
+} from "./lib/auth";
 import {
   addressValidator,
   brandStatusValidator,
@@ -141,6 +145,24 @@ export const update = mutation({
     lastInteractionAt: v.optional(v.number()),
     emailTemplateId: v.optional(v.id("emailTemplates")),
     notes: v.optional(v.string()),
+    clearFields: v.optional(
+      v.array(
+        v.union(
+          v.literal("website"),
+          v.literal("industry"),
+          v.literal("subNiche"),
+          v.literal("region"),
+          v.literal("instagramUrl"),
+          v.literal("linkedInUrl"),
+          v.literal("billingAddress"),
+          v.literal("contactName"),
+          v.literal("contactTitle"),
+          v.literal("contactEmail"),
+          v.literal("emailTemplateId"),
+          v.literal("notes"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -156,25 +178,28 @@ export const update = mutation({
       }
     }
 
-    const patch: Partial<Doc<"brands">> = omitUndefined({
-      name: args.name,
-      website: args.website,
-      industry: args.industry,
-      subNiche: args.subNiche,
-      region: args.region,
-      instagramUrl: args.instagramUrl,
-      linkedInUrl: args.linkedInUrl,
-      billingAddress: args.billingAddress,
-      contactName: args.contactName,
-      contactTitle: args.contactTitle,
-      contactEmail: args.contactEmail,
-      status: args.status,
-      replyStatus: args.replyStatus,
-      lastInteractionAt: args.lastInteractionAt,
-      emailTemplateId: args.emailTemplateId,
-      notes: args.notes,
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"brands">> = applyClearFields(
+      omitUndefined({
+        name: args.name,
+        website: args.website,
+        industry: args.industry,
+        subNiche: args.subNiche,
+        region: args.region,
+        instagramUrl: args.instagramUrl,
+        linkedInUrl: args.linkedInUrl,
+        billingAddress: args.billingAddress,
+        contactName: args.contactName,
+        contactTitle: args.contactTitle,
+        contactEmail: args.contactEmail,
+        status: args.status,
+        replyStatus: args.replyStatus,
+        lastInteractionAt: args.lastInteractionAt,
+        emailTemplateId: args.emailTemplateId,
+        notes: args.notes,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
     if (patch.name !== undefined) {
       const trimmed = patch.name.trim();
       if (!trimmed) {

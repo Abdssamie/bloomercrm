@@ -1,32 +1,26 @@
+import { Suspense } from "react";
 import { BaseLayout } from "@/components/layouts/base-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { TemplatesView } from "@/components/templates/templates-view";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function TemplatesFallback() {
+  return (
+    <div className="space-y-4 px-4 lg:px-6">
+      <Skeleton className="h-10 w-72" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
 
 export default function TemplatesPage() {
   return (
     <BaseLayout
       title="Templates"
-      description="Outreach email templates"
+      description="Email templates, invoice and contract templates, and connected inboxes"
     >
-      <div className="px-4 lg:px-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Templates</CardTitle>
-            <CardDescription>
-              Backed by convex/emailTemplates.ts scoped by workspace and
-              audience.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-muted-foreground text-sm">
-            No templates yet.
-          </CardContent>
-        </Card>
-      </div>
+      <Suspense fallback={<TemplatesFallback />}>
+        <TemplatesView />
+      </Suspense>
     </BaseLayout>
   );
 }

@@ -2,7 +2,11 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { omitUndefined, requireWorkspaceMember } from "./lib/auth";
+import {
+  applyClearFields,
+  omitUndefined,
+  requireWorkspaceMember,
+} from "./lib/auth";
 import {
   addressValidator,
   creatorCategoryValidator,
@@ -169,6 +173,27 @@ export const update = mutation({
     status: v.optional(creatorStatusValidator),
     emailTemplateId: v.optional(v.id("emailTemplates")),
     notes: v.optional(v.string()),
+    clearFields: v.optional(
+      v.array(
+        v.union(
+          v.literal("legalName"),
+          v.literal("contactEmail"),
+          v.literal("profileUrl"),
+          v.literal("country"),
+          v.literal("shippingAddress"),
+          v.literal("followers"),
+          v.literal("averageViews"),
+          v.literal("engagementRate"),
+          v.literal("cpm"),
+          v.literal("estimatedCost"),
+          v.literal("typicalPayout"),
+          v.literal("typicalProfitMargin"),
+          v.literal("mediaKitUrl"),
+          v.literal("emailTemplateId"),
+          v.literal("notes"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -184,28 +209,31 @@ export const update = mutation({
       }
     }
 
-    const patch: Partial<Doc<"creators">> = omitUndefined({
-      displayName: args.displayName,
-      legalName: args.legalName,
-      contactEmail: args.contactEmail,
-      profileUrl: args.profileUrl,
-      platform: args.platform,
-      categories: args.categories,
-      country: args.country,
-      shippingAddress: args.shippingAddress,
-      followers: args.followers,
-      averageViews: args.averageViews,
-      engagementRate: args.engagementRate,
-      cpm: args.cpm,
-      estimatedCost: args.estimatedCost,
-      typicalPayout: args.typicalPayout,
-      typicalProfitMargin: args.typicalProfitMargin,
-      mediaKitUrl: args.mediaKitUrl,
-      status: args.status,
-      emailTemplateId: args.emailTemplateId,
-      notes: args.notes,
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"creators">> = applyClearFields(
+      omitUndefined({
+        displayName: args.displayName,
+        legalName: args.legalName,
+        contactEmail: args.contactEmail,
+        profileUrl: args.profileUrl,
+        platform: args.platform,
+        categories: args.categories,
+        country: args.country,
+        shippingAddress: args.shippingAddress,
+        followers: args.followers,
+        averageViews: args.averageViews,
+        engagementRate: args.engagementRate,
+        cpm: args.cpm,
+        estimatedCost: args.estimatedCost,
+        typicalPayout: args.typicalPayout,
+        typicalProfitMargin: args.typicalProfitMargin,
+        mediaKitUrl: args.mediaKitUrl,
+        status: args.status,
+        emailTemplateId: args.emailTemplateId,
+        notes: args.notes,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
     if (patch.displayName !== undefined) {
       const trimmed = patch.displayName.trim();
       if (!trimmed) {

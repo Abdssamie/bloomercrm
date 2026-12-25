@@ -12,7 +12,9 @@ import {
   creatorStatusValidator,
   dealWorkflowStatusValidator,
   emailTemplateAudienceValidator,
+  emailTemplateStageValidator,
   invoiceStatusValidator,
+  pdfTemplateKindValidator,
   replyStatusValidator,
   shortlistStatusValidator,
   taskPriorityValidator,
@@ -59,10 +61,29 @@ export default defineSchema({
     subject: v.string(),
     body: v.string(),
     audience: emailTemplateAudienceValidator,
+    stage: v.optional(emailTemplateStageValidator),
+    isActive: v.optional(v.boolean()),
+    notes: v.optional(v.string()),
     updatedAt: v.number(),
   })
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_audience", ["workspaceId", "audience"]),
+
+  pdfTemplates: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    kind: pdfTemplateKindValidator,
+    isActive: v.boolean(),
+    htmlSource: v.string(),
+    cssSource: v.string(),
+    previewStorageId: v.optional(v.id("_storage")),
+    lastPreviewedAt: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_kind", ["workspaceId", "kind"])
+    .index("by_workspace_kind_active", ["workspaceId", "kind", "isActive"]),
 
   brands: defineTable({
     workspaceId: v.id("workspaces"),
@@ -86,6 +107,7 @@ export default defineSchema({
   })
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_status", ["workspaceId", "status"])
+    .index("by_workspace_email_template", ["workspaceId", "emailTemplateId"])
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["workspaceId", "status"],
@@ -117,6 +139,7 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_status", ["workspaceId", "status"])
     .index("by_workspace_platform", ["workspaceId", "platform"])
+    .index("by_workspace_email_template", ["workspaceId", "emailTemplateId"])
     .searchIndex("search_display_name", {
       searchField: "displayName",
       filterFields: ["workspaceId", "status", "platform"],

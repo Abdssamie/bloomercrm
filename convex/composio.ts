@@ -23,7 +23,6 @@ export const composio = new Composio(components.composio, {
 });
 
 export const {
-  createConnectLink,
   syncConnection,
   syncUserConnections,
   listConnections,

@@ -50,10 +50,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Repository Layout
 
 - `app/` — App Router routes, auth handlers (`/sign-in`, `/sign-up`, `/sign-out`, `/callback`, `/auth-error`), global CSS theme (`app/globals.css`), and root layout (`app/layout.tsx`).
-- `components/` — Shared layout (`layouts/base-layout.tsx`, `app-sidebar.tsx`, `site-header.tsx`, `command-search.tsx`), providers (`ConvexClientProvider.tsx`, `workspace-context.tsx`), feature views (e.g., `components/settings/`), and shadcn primitives (`components/ui/`).
-- `convex/` — Schema (`schema.ts`), shared auth/helpers (`lib/auth.ts`), shared validators (`lib/validators.ts`), domain modules (`workspaces.ts`, `brands.ts`, `creators.ts`, `campaigns.ts`, `deals.ts`, `contracts.ts`, `tasks.ts`, `emailTemplates.ts`, `files.ts`, `revenueOps.ts`), integrations (`auth.ts`, `auth.config.ts`, `composio.ts`, `composioJobs.ts`, `http.ts`, `crons.ts`).
+- `components/` — Shared layout (`layouts/base-layout.tsx`, `app-sidebar.tsx`, `site-header.tsx`, `command-search.tsx`), providers (`ConvexClientProvider.tsx`, `workspace-context.tsx`), feature views (`dashboard/`, `brands/`, `creators/`, `campaigns/`, `deals/`, `contracts/`, `tasks/`, `templates/`, `settings/`), shared CRM helpers (`components/crm/`), ReUI primitives (`components/reui/` — `kanban.tsx`, `frame.tsx`), and shadcn primitives (`components/ui/`).
+- `convex/` — Schema (`schema.ts`), shared auth/helpers (`lib/auth.ts`), shared validators (`lib/validators.ts`), pure document template engine (`lib/documentTemplates.ts`), domain modules (`workspaces.ts`, `brands.ts`, `creators.ts`, `campaigns.ts`, `deals.ts`, `contracts.ts`, `tasks.ts`, `emailTemplates.ts`, `pdfTemplates.ts`, `files.ts`, `dashboard.ts`, `workspaceData.ts`, `revenueOps.ts`), integrations (`auth.ts`, `auth.config.ts`, `composio.ts`, `composioJobs.ts`, `http.ts`, `crons.ts`).
 - `hooks/` — Custom hooks (`use-mobile.ts`, `use-circular-transition.ts`).
-- `lib/` — Shared utilities (`utils.ts`, `auth-redirect.ts`).
+- `lib/` — Shared utilities (`utils.ts`, `auth-redirect.ts`, `format.ts`).
 - `proxy.ts` — Next.js 16 auth proxy (`authkitProxy`), replacing deprecated `middleware.ts`.
 - `hackathon.md` — Evidence-based Build Break log (see `.agents/skills/buildbreak/SKILL.md`).
 
@@ -68,6 +68,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Never call `setState` inside `useEffect`.**
 - **Minimize `useEffect`.** Use it only to synchronize with external systems (as `WorkspaceProvider` does once per authenticated session using a `useRef` guard).
 - Derive state during render (or `useMemo` when genuinely needed) and put event logic inside event handlers.
+- Key form sheet bodies by record ID (or `"new"`) instead of syncing form state in `useEffect`.
+- Wrap client components using `useSearchParams()` in `<Suspense>` (see `app/settings/page.tsx` and `app/templates/page.tsx`).
 - Use `useSyncExternalStore` for browser subscriptions (`localStorage`, media queries) with SSR-safe server snapshots (see `components/workspace-context.tsx` and `hooks/use-mobile.ts`).
 - **Next.js 16 routing & auth:**
   - Keep request auth protection in `proxy.ts` using `authkitProxy` (do not recreate `middleware.ts` or use deprecated `authkitMiddleware`).
@@ -76,9 +78,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## UI, Styling & Design System
 
-- **Do not hand-roll custom UI primitives.** Reuse existing components in `components/ui/`, port from the project's shadcn baseline (`convex-zen`), or install via the shadcn CLI / docs. Ask the user before introducing a new UI library or bespoke primitive.
+- **Do not hand-roll custom UI primitives.** Reuse existing components in `components/ui/` and `components/reui/`, port from the project's shadcn baseline (`convex-zen`), or install via the shadcn CLI / docs (for ReUI registry items, use `https://reui.io/r/styles/radix-nova/<name>.json` and adapt `radix-ui` -> `@radix-ui/react-slot` and `cn` -> `@/lib/utils`). Ask the user before introducing a new UI library or bespoke primitive.
 - **Dashboard shell:** Wrap app pages in `BaseLayout` (`components/layouts/base-layout.tsx`), which provides the `inset` `AppSidebar`, `SidebarInset`, and `SiteHeader`.
-- **Theme:** Use only the Tailwind v4 OKLCH CSS variables defined in `app/globals.css` (`bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, `border-border`, `bg-primary`, `bg-destructive`, etc.) and configured fonts (`Poppins` sans, `Merriweather` serif, `JetBrains Mono` mono). Support both light and dark modes.
+- **Self-explanatory UI semantics:** Do not show ambiguous bare labels (e.g., `"Normal"` or linked record names without context). Pair metadata with clear `lucide-react` icons, concise labels, and tooltips (e.g., signal icons + `Priority: ...` tooltips, `Megaphone`/`Handshake` context chips, `CalendarClock` overdue states). Use `FramePanel` or explicitly override shadcn `Card`'s default `py-6 gap-6` for compact cards (such as Kanban items).
+- **Theme:** Use only the Tailwind v4 OKLCH CSS variables defined in `app/globals.css` (`bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, `border-border`, `bg-primary`, `bg-destructive`, `--chart-1`..`--chart-5`, etc.) and configured fonts (`Poppins` sans, `Merriweather` serif, `JetBrains Mono` mono). Support both light and dark modes.
 - **Visual restraint:**
   - No emojis in UI copy, navigation, badges, or headings.
   - No childish/decorative icons or heavy color variation; keep surfaces neutral and reserve `primary`/`destructive` for clear actions and states.
@@ -95,14 +98,16 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - Never trust a client-supplied `userId`. Derive identity from `ctx.auth.getUserIdentity()`.
   - Scope every workspace query/mutation through `requireWorkspaceMember(ctx, workspaceId)` or `requireWorkspaceAdmin(ctx, workspaceId)` in `convex/lib/auth.ts`.
   - Verify cross-table foreign keys belong to the same `workspaceId` before linking or mutating.
-- **Safe updates:** Wrap partial update objects in `omitUndefined(...)` from `convex/lib/auth.ts` so omitted fields are not deleted by `ctx.db.patch`.
+- **Safe updates & clearing optional fields:** Wrap partial update objects in `omitUndefined(...)` from `convex/lib/auth.ts` so omitted args do not delete fields on `ctx.db.patch`. Because `omitUndefined` ignores `undefined`, edit forms that clear previously set optional fields must pass their keys via `clearFields` and apply `applyClearFields(...)` after `omitUndefined(...)`.
+- **Workflow & status integrity:** Do not accept raw `status` in `contracts.update`; route transitions through `markSent`, `markSigned`, and `setTerminalStatus`. Use `canAdvanceDealWorkflow(...)` in `convex/lib/auth.ts` so contract actions and signed uploads never regress a deal that is further along.
 - **Server-owned calculations:** Recompute derived business values server-side (e.g., `computeAgencyMargin` for deal margins).
-- **Bounded reads:** Never collect unbounded tables in queries. Use `.withIndex(...)` with `.paginate()` or `.take(...)`, and search indexes (`search_name`, `search_display_name`, `search_title`) for text search.
-- **File storage:** Use `convex/files.ts` (`generateUploadUrl`, `attachInvoiceFile`, `attachContractFile`) for invoices and contracts.
+- **Bounded reads:** Never collect unbounded tables in queries. Use `.withIndex(...)` with `.order("desc")` and `.paginate()` or `.take(...)`, and search indexes (`search_name`, `search_display_name`, `search_title`) for text search. Keep summary/options truncation honest (e.g., `truncated` flag in `convex/dashboard.ts`).
+- **File storage & cleanup:** Validate uploads in `convex/files.ts` via `ctx.db.system.get("_storage", storageId)` (existence, 20 MB cap, MIME allowlist). Delete replaced or orphaned storage blobs on replace and in `remove` mutations (`deals`, `contracts`, `pdfTemplates`).
+- **Document templates & preview security:** Keep `convex/pdfTemplates.ts` writes gated by `requireWorkspaceAdmin`. Validate user-authored HTML/CSS with `findForbiddenTemplateContent` and `Object.hasOwn` placeholder lookups in `convex/lib/documentTemplates.ts`, and include a strict CSP `<meta>`. Render previews in `<iframe srcDoc={html} sandbox="allow-same-origin allow-modals">` (no `allow-scripts`) and print via `iframeRef.current?.contentWindow?.print()` — never use `window.open(..., "noopener")` + `document.write`.
 - **Environment variables:** Declare backend env vars in `convex/convex.config.ts` (`defineApp({ env })`) and access them typed via `./_generated/server`. Keep optional integration vars (`COMPOSIO_*`, `WORKOS_ACTION_SECRET`) `v.optional(v.string())` so deployments work before optional keys are set.
 - **Integrations:**
   - **WorkOS AuthKit:** User lifecycle sync runs through `convex/auth.ts` (`authKitEvent` + `/workos/webhook`) and client session bootstrap via `WorkspaceProvider` (`syncCurrentUser` + `ensureDefault`).
-  - **Composio:** Keep email connect flows scoped to `"gmail" | "outlook"` and always validate callback URLs with `assertAllowedCallbackUrl` (server-side `composio.createConnectLink` does not validate them automatically). Maintenance crons live in `convex/crons.ts` and `convex/composioJobs.ts`.
+  - **Composio:** Keep email connect flows scoped to `"gmail" | "outlook"` and always route link creation through `connectEmailAccount` with `assertAllowedCallbackUrl` (do not re-export raw `composio.api().createConnectLink`). Maintenance crons live in `convex/crons.ts` and `convex/composioJobs.ts`.
 - **Tooling philosophy:** Before building custom tools or infrastructure from scratch, consider existing prebuilt or open-source alternatives and confirm with the user.
 
 ## Security & Secrets

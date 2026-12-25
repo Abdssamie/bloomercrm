@@ -2,12 +2,30 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { omitUndefined, requireWorkspaceMember } from "./lib/auth";
+import {
+  applyClearFields,
+  canAdvanceDealWorkflow,
+  omitUndefined,
+  requireWorkspaceMember,
+} from "./lib/auth";
 import {
   contractSignerTypeValidator,
   contractStatusValidator,
   contractTypeValidator,
 } from "./lib/validators";
+
+const clearableContractFieldValidator = v.union(
+  v.literal("signerName"),
+  v.literal("signerEmail"),
+  v.literal("version"),
+  v.literal("notes"),
+);
+
+const terminalContractStatusValidator = v.union(
+  v.literal("declined"),
+  v.literal("voided"),
+  v.literal("failed"),
+);
 
 export const list = query({
   args: {
@@ -18,17 +36,19 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
-    const q = args.dealId
+    const dealId = args.dealId;
+    const status = args.status;
+    const q = dealId
       ? ctx.db
           .query("contracts")
           .withIndex("by_workspace_deal", (idx) =>
-            idx.eq("workspaceId", args.workspaceId).eq("dealId", args.dealId!),
+            idx.eq("workspaceId", args.workspaceId).eq("dealId", dealId),
           )
-      : args.status
+      : status
         ? ctx.db
             .query("contracts")
             .withIndex("by_workspace_status", (idx) =>
-              idx.eq("workspaceId", args.workspaceId).eq("status", args.status!),
+              idx.eq("workspaceId", args.workspaceId).eq("status", status),
             )
         : ctx.db
             .query("contracts")
@@ -103,12 +123,12 @@ export const update = mutation({
     contractId: v.id("contracts"),
     title: v.optional(v.string()),
     contractType: v.optional(contractTypeValidator),
-    status: v.optional(contractStatusValidator),
     signerType: v.optional(contractSignerTypeValidator),
     signerName: v.optional(v.string()),
     signerEmail: v.optional(v.string()),
     version: v.optional(v.string()),
     notes: v.optional(v.string()),
+    clearFields: v.optional(v.array(clearableContractFieldValidator)),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -117,17 +137,22 @@ export const update = mutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "Contract not found" });
     }
 
-    const patch: Partial<Doc<"contracts">> = omitUndefined({
-      title: args.title,
-      contractType: args.contractType,
-      status: args.status,
-      signerType: args.signerType,
-      signerName: args.signerName,
-      signerEmail: args.signerEmail,
-      version: args.version,
-      notes: args.notes,
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"contracts">> = applyClearFields<
+      Doc<"contracts">,
+      "signerName" | "signerEmail" | "version" | "notes"
+    >(
+      omitUndefined({
+        title: args.title,
+        contractType: args.contractType,
+        signerType: args.signerType,
+        signerName: args.signerName,
+        signerEmail: args.signerEmail,
+        version: args.version,
+        notes: args.notes,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
     if (patch.title !== undefined) {
       const trimmed = patch.title.trim();
       if (!trimmed) {
@@ -152,16 +177,25 @@ export const markSent = mutation({
     if (!contract || contract.workspaceId !== args.workspaceId) {
       throw new ConvexError({ code: "NOT_FOUND", message: "Contract not found" });
     }
+    if (contract.status !== "draft") {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Only draft contracts can be marked as sent",
+      });
+    }
     const now = Date.now();
     await ctx.db.patch("contracts", args.contractId, {
       status: "sent",
       sentAt: now,
       updatedAt: now,
     });
-    await ctx.db.patch("deals", contract.dealId, {
-      workflowStatus: "contract_sent",
-      updatedAt: now,
-    });
+    const deal = await ctx.db.get("deals", contract.dealId);
+    if (deal && canAdvanceDealWorkflow(deal.workflowStatus, "contract_sent")) {
+      await ctx.db.patch("deals", contract.dealId, {
+        workflowStatus: "contract_sent",
+        updatedAt: now,
+      });
+    }
     return args.contractId;
   },
 });
@@ -177,15 +211,50 @@ export const markSigned = mutation({
     if (!contract || contract.workspaceId !== args.workspaceId) {
       throw new ConvexError({ code: "NOT_FOUND", message: "Contract not found" });
     }
+    if (contract.status !== "draft" && contract.status !== "sent") {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Only draft or sent contracts can be marked as signed",
+      });
+    }
     const now = Date.now();
     await ctx.db.patch("contracts", args.contractId, {
       status: "signed",
       signedAt: now,
       updatedAt: now,
     });
-    await ctx.db.patch("deals", contract.dealId, {
-      workflowStatus: "contract_signed",
-      updatedAt: now,
+    const deal = await ctx.db.get("deals", contract.dealId);
+    if (deal && canAdvanceDealWorkflow(deal.workflowStatus, "contract_signed")) {
+      await ctx.db.patch("deals", contract.dealId, {
+        workflowStatus: "contract_signed",
+        updatedAt: now,
+      });
+    }
+    return args.contractId;
+  },
+});
+
+export const setTerminalStatus = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    contractId: v.id("contracts"),
+    status: terminalContractStatusValidator,
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceMember(ctx, args.workspaceId);
+    const contract = await ctx.db.get("contracts", args.contractId);
+    if (!contract || contract.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Contract not found" });
+    }
+    if (contract.status === "signed") {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Signed contracts cannot be changed to declined, voided, or failed",
+      });
+    }
+    await ctx.db.patch("contracts", args.contractId, {
+      status: args.status,
+      updatedAt: Date.now(),
     });
     return args.contractId;
   },
@@ -201,6 +270,12 @@ export const remove = mutation({
     const contract = await ctx.db.get("contracts", args.contractId);
     if (!contract || contract.workspaceId !== args.workspaceId) {
       throw new ConvexError({ code: "NOT_FOUND", message: "Contract not found" });
+    }
+    if (contract.draftStorageId) {
+      await ctx.storage.delete(contract.draftStorageId);
+    }
+    if (contract.signedStorageId) {
+      await ctx.storage.delete(contract.signedStorageId);
     }
     await ctx.db.delete("contracts", args.contractId);
     return args.contractId;

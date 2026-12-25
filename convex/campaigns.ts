@@ -2,7 +2,11 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { omitUndefined, requireWorkspaceMember } from "./lib/auth";
+import {
+  applyClearFields,
+  omitUndefined,
+  requireWorkspaceMember,
+} from "./lib/auth";
 import { campaignStatusValidator } from "./lib/validators";
 
 export const list = query({
@@ -127,6 +131,18 @@ export const update = mutation({
     startDate: v.optional(v.string()),
     endDate: v.optional(v.string()),
     status: v.optional(campaignStatusValidator),
+    clearFields: v.optional(
+      v.array(
+        v.union(
+          v.literal("objective"),
+          v.literal("briefUrl"),
+          v.literal("portalSlug"),
+          v.literal("totalBudget"),
+          v.literal("startDate"),
+          v.literal("endDate"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -142,19 +158,22 @@ export const update = mutation({
       }
     }
 
-    const patch: Partial<Doc<"campaigns">> = omitUndefined({
-      brandId: args.brandId,
-      title: args.title,
-      objective: args.objective,
-      briefUrl: args.briefUrl,
-      portalSlug: args.portalSlug,
-      totalBudget: args.totalBudget,
-      currencyCode: args.currencyCode,
-      startDate: args.startDate,
-      endDate: args.endDate,
-      status: args.status,
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"campaigns">> = applyClearFields(
+      omitUndefined({
+        brandId: args.brandId,
+        title: args.title,
+        objective: args.objective,
+        briefUrl: args.briefUrl,
+        portalSlug: args.portalSlug,
+        totalBudget: args.totalBudget,
+        currencyCode: args.currencyCode,
+        startDate: args.startDate,
+        endDate: args.endDate,
+        status: args.status,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
     if (patch.title !== undefined) {
       const trimmed = patch.title.trim();
       if (!trimmed) {

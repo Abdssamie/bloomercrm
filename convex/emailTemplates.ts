@@ -2,8 +2,17 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { omitUndefined, requireWorkspaceMember } from "./lib/auth";
-import { emailTemplateAudienceValidator } from "./lib/validators";
+import {
+  applyClearFields,
+  omitUndefined,
+  requireWorkspaceMember,
+} from "./lib/auth";
+import {
+  emailTemplateAudienceValidator,
+  emailTemplateStageValidator,
+} from "./lib/validators";
+
+const clearableEmailTemplateFieldValidator = v.literal("notes");
 
 export const list = query({
   args: {
@@ -13,11 +22,12 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
-    const q = args.audience
+    const audience = args.audience;
+    const q = audience
       ? ctx.db
           .query("emailTemplates")
           .withIndex("by_workspace_audience", (idx) =>
-            idx.eq("workspaceId", args.workspaceId).eq("audience", args.audience!),
+            idx.eq("workspaceId", args.workspaceId).eq("audience", audience),
           )
       : ctx.db
           .query("emailTemplates")
@@ -49,6 +59,9 @@ export const create = mutation({
     subject: v.string(),
     body: v.string(),
     audience: emailTemplateAudienceValidator,
+    stage: v.optional(emailTemplateStageValidator),
+    isActive: v.optional(v.boolean()),
+    notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -62,6 +75,9 @@ export const create = mutation({
       subject: args.subject.trim(),
       body: args.body,
       audience: args.audience,
+      stage: args.stage ?? "outreach",
+      isActive: args.isActive ?? true,
+      notes: args.notes,
       updatedAt: Date.now(),
     });
   },
@@ -75,6 +91,10 @@ export const update = mutation({
     subject: v.optional(v.string()),
     body: v.optional(v.string()),
     audience: v.optional(emailTemplateAudienceValidator),
+    stage: v.optional(emailTemplateStageValidator),
+    isActive: v.optional(v.boolean()),
+    notes: v.optional(v.string()),
+    clearFields: v.optional(v.array(clearableEmailTemplateFieldValidator)),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -83,13 +103,22 @@ export const update = mutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "Email template not found" });
     }
 
-    const patch: Partial<Doc<"emailTemplates">> = omitUndefined({
-      name: args.name,
-      subject: args.subject,
-      body: args.body,
-      audience: args.audience,
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"emailTemplates">> = applyClearFields<
+      Doc<"emailTemplates">,
+      "notes"
+    >(
+      omitUndefined({
+        name: args.name,
+        subject: args.subject,
+        body: args.body,
+        audience: args.audience,
+        stage: args.stage,
+        isActive: args.isActive,
+        notes: args.notes,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
     if (patch.name !== undefined) {
       const trimmed = patch.name.trim();
       if (!trimmed) {
@@ -114,6 +143,44 @@ export const remove = mutation({
     if (!template || template.workspaceId !== args.workspaceId) {
       throw new ConvexError({ code: "NOT_FOUND", message: "Email template not found" });
     }
+
+    const now = Date.now();
+    while (true) {
+      const linkedBrands = await ctx.db
+        .query("brands")
+        .withIndex("by_workspace_email_template", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("emailTemplateId", args.templateId),
+        )
+        .take(50);
+      if (linkedBrands.length === 0) {
+        break;
+      }
+      for (const brand of linkedBrands) {
+        await ctx.db.patch("brands", brand._id, {
+          emailTemplateId: undefined,
+          updatedAt: now,
+        });
+      }
+    }
+
+    while (true) {
+      const linkedCreators = await ctx.db
+        .query("creators")
+        .withIndex("by_workspace_email_template", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("emailTemplateId", args.templateId),
+        )
+        .take(50);
+      if (linkedCreators.length === 0) {
+        break;
+      }
+      for (const creator of linkedCreators) {
+        await ctx.db.patch("creators", creator._id, {
+          emailTemplateId: undefined,
+          updatedAt: now,
+        });
+      }
+    }
+
     await ctx.db.delete("emailTemplates", args.templateId);
     return args.templateId;
   },

@@ -2,7 +2,11 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { omitUndefined, requireWorkspaceMember } from "./lib/auth";
+import {
+  applyClearFields,
+  omitUndefined,
+  requireWorkspaceMember,
+} from "./lib/auth";
 import { taskPriorityValidator, taskStatusValidator } from "./lib/validators";
 
 export const list = query({
@@ -67,6 +71,17 @@ export const create = mutation({
     priority: v.optional(taskPriorityValidator),
     dueDate: v.optional(v.string()),
     body: v.optional(v.string()),
+    clearFields: v.optional(
+      v.array(
+        v.union(
+          v.literal("campaignId"),
+          v.literal("dealId"),
+          v.literal("assigneeUserId"),
+          v.literal("dueDate"),
+          v.literal("body"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -128,6 +143,17 @@ export const update = mutation({
     priority: v.optional(taskPriorityValidator),
     dueDate: v.optional(v.string()),
     body: v.optional(v.string()),
+    clearFields: v.optional(
+      v.array(
+        v.union(
+          v.literal("campaignId"),
+          v.literal("dealId"),
+          v.literal("assigneeUserId"),
+          v.literal("dueDate"),
+          v.literal("body"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceMember(ctx, args.workspaceId);
@@ -162,17 +188,20 @@ export const update = mutation({
       }
     }
 
-    const patch: Partial<Doc<"tasks">> = omitUndefined({
-      campaignId: args.campaignId,
-      dealId: args.dealId,
-      assigneeUserId: args.assigneeUserId,
-      title: args.title,
-      status: args.status,
-      priority: args.priority,
-      dueDate: args.dueDate,
-      body: args.body,
-      updatedAt: Date.now(),
-    });
+    const patch: Partial<Doc<"tasks">> = applyClearFields(
+      omitUndefined({
+        campaignId: args.campaignId,
+        dealId: args.dealId,
+        assigneeUserId: args.assigneeUserId,
+        title: args.title,
+        status: args.status,
+        priority: args.priority,
+        dueDate: args.dueDate,
+        body: args.body,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
     if (patch.title !== undefined) {
       const trimmed = patch.title.trim();
       if (!trimmed) {

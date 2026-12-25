@@ -123,6 +123,20 @@ export const taskPriorityValidator = v.union(
 export const emailTemplateAudienceValidator = v.union(
   v.literal("brand"),
   v.literal("creator"),
+  v.literal("both"),
+);
+
+export const emailTemplateStageValidator = v.union(
+  v.literal("outreach"),
+  v.literal("follow_up"),
+  v.literal("proposal"),
+  v.literal("negotiation"),
+  v.literal("re_engagement"),
+);
+
+export const pdfTemplateKindValidator = v.union(
+  v.literal("invoice"),
+  v.literal("contract"),
 );
 
 export const addressValidator = v.object({
@@ -150,4 +164,6 @@ export type ContractSignerType = Infer<typeof contractSignerTypeValidator>;
 export type TaskStatus = Infer<typeof taskStatusValidator>;
 export type TaskPriority = Infer<typeof taskPriorityValidator>;
 export type EmailTemplateAudience = Infer<typeof emailTemplateAudienceValidator>;
+export type EmailTemplateStage = Infer<typeof emailTemplateStageValidator>;
+export type PdfTemplateKind = Infer<typeof pdfTemplateKindValidator>;
 export type Address = Infer<typeof addressValidator>;

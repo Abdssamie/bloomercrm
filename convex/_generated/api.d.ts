@@ -16,14 +16,18 @@ import type * as composioJobs from "../composioJobs.js";
 import type * as contracts from "../contracts.js";
 import type * as creators from "../creators.js";
 import type * as crons from "../crons.js";
+import type * as dashboard from "../dashboard.js";
 import type * as deals from "../deals.js";
 import type * as emailTemplates from "../emailTemplates.js";
 import type * as files from "../files.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_documentTemplates from "../lib/documentTemplates.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as pdfTemplates from "../pdfTemplates.js";
 import type * as revenueOps from "../revenueOps.js";
 import type * as tasks from "../tasks.js";
+import type * as workspaceData from "../workspaceData.js";
 import type * as workspaces from "../workspaces.js";
 
 import type {
@@ -41,14 +45,18 @@ declare const fullApi: ApiFromModules<{
   contracts: typeof contracts;
   creators: typeof creators;
   crons: typeof crons;
+  dashboard: typeof dashboard;
   deals: typeof deals;
   emailTemplates: typeof emailTemplates;
   files: typeof files;
   http: typeof http;
   "lib/auth": typeof lib_auth;
+  "lib/documentTemplates": typeof lib_documentTemplates;
   "lib/validators": typeof lib_validators;
+  pdfTemplates: typeof pdfTemplates;
   revenueOps: typeof revenueOps;
   tasks: typeof tasks;
+  workspaceData: typeof workspaceData;
   workspaces: typeof workspaces;
 }>;
 

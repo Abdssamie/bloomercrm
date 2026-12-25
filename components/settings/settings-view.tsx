@@ -20,6 +20,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -32,6 +39,11 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import type { WorkspaceRole } from "@/convex/lib/validators";
+import { formatEnumLabel, getErrorMessage } from "@/lib/format";
+
+const WORKSPACE_ROLES: readonly WorkspaceRole[] = ["owner", "admin", "member"];
 
 type SettingsTab = "account" | "workspace" | "members";
 
@@ -74,10 +86,12 @@ export function SettingsView() {
     activeWorkspaceId ? { workspaceId: activeWorkspaceId } : "skip",
   );
   const updateWorkspace = useMutation(api.workspaces.update);
+  const updateMemberRole = useMutation(api.workspaces.updateMemberRole);
 
   const [workspaceNameInput, setWorkspaceNameInput] = useState<string | null>(null);
   const [currencyInput, setCurrencyInput] = useState<string | null>(null);
   const [savingWorkspace, setSavingWorkspace] = useState(false);
+  const [updatingMembershipId, setUpdatingMembershipId] = useState<string | null>(null);
 
   if (loading) {
     return (
@@ -141,6 +155,32 @@ export function SettingsView() {
       toast.error(message);
     } finally {
       setSavingWorkspace(false);
+    }
+  };
+
+  const ownerCount = (members ?? []).filter(
+    (member) => member.role === "owner",
+  ).length;
+
+  const handleRoleChange = async (
+    membershipId: Id<"workspaceMembers">,
+    nextRole: WorkspaceRole,
+  ) => {
+    if (!activeWorkspaceId) {
+      return;
+    }
+    setUpdatingMembershipId(membershipId);
+    try {
+      await updateMemberRole({
+        workspaceId: activeWorkspaceId,
+        membershipId,
+        role: nextRole,
+      });
+      toast.success(`Member role updated to ${formatEnumLabel(nextRole)}`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not update member role"));
+    } finally {
+      setUpdatingMembershipId(null);
     }
   };
 
@@ -321,7 +361,40 @@ export function SettingsView() {
                           {member.email}
                         </TableCell>
                         <TableCell>
-                          <Badge variant="outline">{member.role}</Badge>
+                          {canEditWorkspace &&
+                          !(member.role === "owner" && ownerCount <= 1) ? (
+                            <Select
+                              value={member.role}
+                              disabled={updatingMembershipId === member.membershipId}
+                              onValueChange={(value) => {
+                                void handleRoleChange(
+                                  member.membershipId,
+                                  value as WorkspaceRole,
+                                );
+                              }}
+                            >
+                              <SelectTrigger className="h-8 w-[124px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {WORKSPACE_ROLES.map((item) => (
+                                  <SelectItem
+                                    key={item}
+                                    value={item}
+                                    disabled={
+                                      member.role === "owner" && item !== "owner"
+                                    }
+                                  >
+                                    {formatEnumLabel(item)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Badge variant="outline">
+                              {formatEnumLabel(member.role)}
+                            </Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
