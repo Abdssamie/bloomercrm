@@ -1,0 +1,215 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+import {
+  addressValidator,
+  brandStatusValidator,
+  campaignStatusValidator,
+  contractSignerTypeValidator,
+  contractStatusValidator,
+  contractTypeValidator,
+  creatorCategoryValidator,
+  creatorPlatformValidator,
+  creatorStatusValidator,
+  dealWorkflowStatusValidator,
+  emailTemplateAudienceValidator,
+  invoiceStatusValidator,
+  replyStatusValidator,
+  shortlistStatusValidator,
+  taskPriorityValidator,
+  taskStatusValidator,
+  workspaceRoleValidator,
+} from "./lib/validators";
+
+export default defineSchema({
+  users: defineTable({
+    authId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    avatarUrl: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_auth_id", ["authId"])
+    .index("by_email", ["email"]),
+
+  workspaces: defineTable({
+    name: v.string(),
+    slug: v.string(),
+    currencyCode: v.string(),
+    ownerUserId: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerUserId"])
+    .index("by_slug", ["slug"]),
+
+  workspaceMembers: defineTable({
+    workspaceId: v.id("workspaces"),
+    userId: v.id("users"),
+    role: workspaceRoleValidator,
+    joinedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_user", ["userId"])
+    .index("by_workspace_user", ["workspaceId", "userId"]),
+
+  emailTemplates: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    subject: v.string(),
+    body: v.string(),
+    audience: emailTemplateAudienceValidator,
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_audience", ["workspaceId", "audience"]),
+
+  brands: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    website: v.optional(v.string()),
+    industry: v.optional(v.string()),
+    subNiche: v.optional(v.string()),
+    region: v.optional(v.string()),
+    instagramUrl: v.optional(v.string()),
+    linkedInUrl: v.optional(v.string()),
+    billingAddress: v.optional(addressValidator),
+    contactName: v.optional(v.string()),
+    contactTitle: v.optional(v.string()),
+    contactEmail: v.optional(v.string()),
+    status: brandStatusValidator,
+    replyStatus: replyStatusValidator,
+    lastInteractionAt: v.optional(v.number()),
+    emailTemplateId: v.optional(v.id("emailTemplates")),
+    notes: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_status", ["workspaceId", "status"])
+    .searchIndex("search_name", {
+      searchField: "name",
+      filterFields: ["workspaceId", "status"],
+    }),
+
+  creators: defineTable({
+    workspaceId: v.id("workspaces"),
+    displayName: v.string(),
+    legalName: v.optional(v.string()),
+    contactEmail: v.optional(v.string()),
+    profileUrl: v.optional(v.string()),
+    platform: creatorPlatformValidator,
+    categories: v.array(creatorCategoryValidator),
+    country: v.optional(v.string()),
+    shippingAddress: v.optional(addressValidator),
+    followers: v.optional(v.number()),
+    averageViews: v.optional(v.number()),
+    engagementRate: v.optional(v.number()),
+    cpm: v.optional(v.number()),
+    estimatedCost: v.optional(v.number()),
+    typicalPayout: v.optional(v.number()),
+    typicalProfitMargin: v.optional(v.number()),
+    mediaKitUrl: v.optional(v.string()),
+    status: creatorStatusValidator,
+    emailTemplateId: v.optional(v.id("emailTemplates")),
+    notes: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_status", ["workspaceId", "status"])
+    .index("by_workspace_platform", ["workspaceId", "platform"])
+    .searchIndex("search_display_name", {
+      searchField: "displayName",
+      filterFields: ["workspaceId", "status", "platform"],
+    }),
+
+  campaigns: defineTable({
+    workspaceId: v.id("workspaces"),
+    brandId: v.id("brands"),
+    title: v.string(),
+    objective: v.optional(v.string()),
+    briefUrl: v.optional(v.string()),
+    portalSlug: v.optional(v.string()),
+    totalBudget: v.optional(v.number()),
+    currencyCode: v.string(),
+    startDate: v.optional(v.string()),
+    endDate: v.optional(v.string()),
+    status: campaignStatusValidator,
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_brand", ["workspaceId", "brandId"])
+    .index("by_workspace_status", ["workspaceId", "status"])
+    .searchIndex("search_title", {
+      searchField: "title",
+      filterFields: ["workspaceId", "status"],
+    }),
+
+  deals: defineTable({
+    workspaceId: v.id("workspaces"),
+    campaignId: v.id("campaigns"),
+    creatorId: v.id("creators"),
+    name: v.string(),
+    brandPrice: v.optional(v.number()),
+    creatorPayout: v.optional(v.number()),
+    agencyMargin: v.optional(v.number()),
+    invoiceNumber: v.optional(v.string()),
+    invoiceStatus: invoiceStatusValidator,
+    invoiceDueDate: v.optional(v.string()),
+    invoicePaidAt: v.optional(v.string()),
+    invoiceStorageId: v.optional(v.id("_storage")),
+    invoiceGeneratedAt: v.optional(v.number()),
+    shortlistStatus: shortlistStatusValidator,
+    workflowStatus: dealWorkflowStatusValidator,
+    deliverablesSummary: v.optional(v.string()),
+    timelines: v.optional(v.string()),
+    paymentTerms: v.optional(v.string()),
+    usageRights: v.optional(v.string()),
+    exclusivity: v.optional(v.string()),
+    revisionPolicy: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_campaign", ["workspaceId", "campaignId"])
+    .index("by_workspace_creator", ["workspaceId", "creatorId"])
+    .index("by_workspace_workflow", ["workspaceId", "workflowStatus"])
+    .index("by_workspace_invoice_status", ["workspaceId", "invoiceStatus"])
+    .index("by_invoice_status_due_date", ["invoiceStatus", "invoiceDueDate"]),
+
+  contracts: defineTable({
+    workspaceId: v.id("workspaces"),
+    dealId: v.id("deals"),
+    title: v.string(),
+    contractType: contractTypeValidator,
+    status: contractStatusValidator,
+    signerType: contractSignerTypeValidator,
+    signerName: v.optional(v.string()),
+    signerEmail: v.optional(v.string()),
+    draftStorageId: v.optional(v.id("_storage")),
+    signedStorageId: v.optional(v.id("_storage")),
+    sentAt: v.optional(v.number()),
+    signedAt: v.optional(v.number()),
+    version: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_deal", ["workspaceId", "dealId"])
+    .index("by_workspace_status", ["workspaceId", "status"]),
+
+  tasks: defineTable({
+    workspaceId: v.id("workspaces"),
+    campaignId: v.optional(v.id("campaigns")),
+    dealId: v.optional(v.id("deals")),
+    assigneeUserId: v.optional(v.id("users")),
+    title: v.string(),
+    status: taskStatusValidator,
+    priority: taskPriorityValidator,
+    dueDate: v.optional(v.string()),
+    body: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_status", ["workspaceId", "status"])
+    .index("by_workspace_campaign", ["workspaceId", "campaignId"])
+    .index("by_workspace_deal", ["workspaceId", "dealId"]),
+});
