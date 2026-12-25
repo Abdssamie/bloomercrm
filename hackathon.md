@@ -18,7 +18,7 @@
 ## Partner evidence
 
 - **Convex:** schema, indexes, full-text search, queries, mutations, file storage, daily overdue-invoice cron, and HTTP router (`convex/schema.ts`, `convex/deals.ts`, `convex/files.ts`, `convex/crons.ts`, `convex/http.ts`)
-- **WorkOS:** AuthKit component registered in Convex, webhook sync into `users`, JWT auth config, Next.js AuthKit middleware and sign-in/sign-up/callback routes (`convex/convex.config.ts`, `convex/auth.config.ts`, `convex/auth.ts`, `middleware.ts`, `components/ConvexClientProvider.tsx`, `app/callback/route.ts`, `app/sign-in/route.ts`, `app/sign-up/route.ts`)
+- **WorkOS:** AuthKit component registered in Convex, webhook sync into `users`, JWT auth config, Next.js AuthKit proxy and sign-in/sign-up/callback routes (`convex/convex.config.ts`, `convex/auth.config.ts`, `convex/auth.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`, `app/callback/route.ts`, `app/sign-in/route.ts`, `app/sign-up/route.ts`)
 
 ## Log
 
