@@ -8,9 +8,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Copy,
+  History,
   Loader2,
-  MessageSquare,
-  MessageSquareText,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -359,7 +358,7 @@ export function CopilotDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { activeWorkspace, activeWorkspaceId } = useWorkspace();
+  const { activeWorkspaceId } = useWorkspace();
   const threadsResult = useQuery(
     api.crmAgent.listThreads,
     open && activeWorkspaceId ? { workspaceId: activeWorkspaceId } : "skip",
@@ -477,14 +476,11 @@ export function CopilotDrawer({
         <SheetHeader className="border-b px-4 py-3 pr-12">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <SheetTitle className="flex items-center gap-2 text-base">
-                <MessageSquareText className="text-primary size-4 shrink-0" />
-                <span className="truncate">Bloomshine Copilot</span>
+              <SheetTitle className="truncate text-base">
+                Bloomshine Copilot
               </SheetTitle>
-              <SheetDescription className="truncate text-xs">
-                {activeWorkspace?.name
-                  ? `Workspace: ${activeWorkspace.name}`
-                  : "Ask across your brands, creators, campaigns, and deals"}
+              <SheetDescription className="sr-only">
+                Bloomshine Copilot conversation panel
               </SheetDescription>
             </div>
             <div className="flex items-center gap-1.5">
@@ -497,7 +493,7 @@ export function CopilotDrawer({
                     className="h-8 max-w-44 gap-1 px-2.5 text-xs"
                     disabled={!activeWorkspaceId}
                   >
-                    <MessageSquare className="size-3.5 shrink-0" />
+                    <History className="size-3.5 shrink-0" />
                     <span className="truncate">
                       {activeThread ? activeThread.title : "New chat"}
                     </span>
@@ -586,16 +582,8 @@ export function CopilotDrawer({
             </MessageScrollerProvider>
           ) : (
             <div className="flex flex-1 flex-col justify-center gap-5 overflow-y-auto px-5 py-8">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-sm font-semibold">
-                  <MessageSquareText className="text-primary size-4" />
-                  How can I help with revenue operations?
-                </div>
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  Ask about active campaigns, overdue invoices, creator fit, or
-                  brand research. I can also save outreach email drafts and
-                  follow-up tasks for your review.
-                </p>
+              <div className="text-sm font-semibold">
+                How can I help with revenue operations?
               </div>
               <div className="flex flex-col gap-2">
                 <div className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
