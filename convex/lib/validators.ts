@@ -139,6 +139,22 @@ export const pdfTemplateKindValidator = v.union(
   v.literal("contract"),
 );
 
+export const aiDraftStatusValidator = v.union(
+  v.literal("draft"),
+  v.literal("sent"),
+  v.literal("archived"),
+);
+
+export const aiDraftAudienceValidator = v.union(
+  v.literal("brand"),
+  v.literal("creator"),
+);
+
+export const aiDraftSourceValidator = v.object({
+  title: v.string(),
+  url: v.string(),
+});
+
 export const addressValidator = v.object({
   line1: v.optional(v.string()),
   line2: v.optional(v.string()),
@@ -166,4 +182,7 @@ export type TaskPriority = Infer<typeof taskPriorityValidator>;
 export type EmailTemplateAudience = Infer<typeof emailTemplateAudienceValidator>;
 export type EmailTemplateStage = Infer<typeof emailTemplateStageValidator>;
 export type PdfTemplateKind = Infer<typeof pdfTemplateKindValidator>;
+export type AiDraftStatus = Infer<typeof aiDraftStatusValidator>;
+export type AiDraftAudience = Infer<typeof aiDraftAudienceValidator>;
+export type AiDraftSource = Infer<typeof aiDraftSourceValidator>;
 export type Address = Infer<typeof addressValidator>;

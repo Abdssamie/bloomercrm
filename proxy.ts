@@ -10,6 +10,8 @@ export default authkitProxy({
       "/sign-out",
       "/callback",
       "/auth-error",
+      "/portal",
+      "/portal/(.*)",
     ],
   },
   signUpPaths: ["/sign-up"],

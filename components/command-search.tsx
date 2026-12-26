@@ -1,24 +1,32 @@
 "use client";
 
+import { useConvexAuth, useQuery } from "convex/react";
+import { Command as CommandPrimitive } from "cmdk";
 import {
   Building2,
   CheckSquare,
   FileCode2,
   FileText,
+  Globe,
   Handshake,
   Inbox,
   LayoutDashboard,
+  Loader2,
   Mail,
   Megaphone,
   Search,
+  Send,
   Settings,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Command as CommandPrimitive } from "cmdk";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+import { StatusBadge } from "@/components/crm/status-badge";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useWorkspace } from "@/components/workspace-context";
+import { api } from "@/convex/_generated/api";
+import { formatEnumLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const Command = React.forwardRef<
@@ -58,25 +66,13 @@ const CommandList = React.forwardRef<
   <CommandPrimitive.List
     ref={ref}
     className={cn(
-      "max-h-[380px] overflow-x-hidden overflow-y-auto pb-2",
+      "max-h-[420px] overflow-x-hidden overflow-y-auto pb-2",
       className,
     )}
     {...props}
   />
 ));
 CommandList.displayName = CommandPrimitive.List.displayName;
-
-const CommandEmpty = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.Empty>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Empty>
->((props, ref) => (
-  <CommandPrimitive.Empty
-    ref={ref}
-    className="text-muted-foreground flex h-12 items-center justify-center text-sm"
-    {...props}
-  />
-));
-CommandEmpty.displayName = CommandPrimitive.Empty.displayName;
 
 const CommandGroup = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive.Group>,
@@ -123,7 +119,8 @@ const SEARCH_ITEMS: SearchItem[] = [
   { title: "Deals", url: "/deals", group: "Operations", icon: Handshake },
   { title: "Contracts", url: "/contracts", group: "Operations", icon: FileText },
   { title: "Tasks", url: "/tasks", group: "Operations", icon: CheckSquare },
-  { title: "Templates", url: "/templates", group: "System", icon: Mail },
+  { title: "Email Templates", url: "/templates?tab=email", group: "System", icon: Mail },
+  { title: "Email Drafts", url: "/templates?tab=drafts", group: "System", icon: Send },
   {
     title: "Document Templates",
     url: "/templates?tab=documents",
@@ -139,17 +136,6 @@ const SEARCH_ITEMS: SearchItem[] = [
   { title: "Settings", url: "/settings", group: "System", icon: Settings },
 ];
 
-const GROUPED_ITEMS = SEARCH_ITEMS.reduce<Record<string, SearchItem[]>>(
-  (acc, item) => {
-    if (!acc[item.group]) {
-      acc[item.group] = [];
-    }
-    acc[item.group].push(item);
-    return acc;
-  },
-  {},
-);
-
 interface CommandSearchProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -157,32 +143,190 @@ interface CommandSearchProps {
 
 export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   const router = useRouter();
+  const { isAuthenticated } = useConvexAuth();
+  const { activeWorkspaceId } = useWorkspace();
+
+  const [queryText, setQueryText] = React.useState("");
+  const [debouncedTerm, setDebouncedTerm] = React.useState("");
+  const timerRef = React.useRef<number | null>(null);
+
+  const shouldSearchServer =
+    open &&
+    isAuthenticated &&
+    Boolean(activeWorkspaceId) &&
+    debouncedTerm.length >= 2;
+
+  const liveResults = useQuery(
+    api.search.globalSearch,
+    shouldSearchServer && activeWorkspaceId
+      ? { workspaceId: activeWorkspaceId, term: debouncedTerm }
+      : "skip",
+  );
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setQueryText("");
+      setDebouncedTerm("");
+    }
+    onOpenChange(nextOpen);
+  };
+
+  const handleQueryChange = (value: string) => {
+    setQueryText(value);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+      setDebouncedTerm("");
+      timerRef.current = null;
+      return;
+    }
+    timerRef.current = window.setTimeout(() => {
+      setDebouncedTerm(trimmed);
+      timerRef.current = null;
+    }, 180);
+  };
 
   const handleSelect = (url: string) => {
     router.push(url);
-    onOpenChange(false);
+    handleOpenChange(false);
   };
 
+  const normalizedFilter = queryText.trim().toLowerCase();
+  const filteredPageGroups = React.useMemo(() => {
+    const matches = normalizedFilter
+      ? SEARCH_ITEMS.filter(
+          (item) =>
+            item.title.toLowerCase().includes(normalizedFilter) ||
+            item.group.toLowerCase().includes(normalizedFilter),
+        )
+      : SEARCH_ITEMS;
+    return matches.reduce<Record<string, SearchItem[]>>((acc, item) => {
+      if (!acc[item.group]) {
+        acc[item.group] = [];
+      }
+      acc[item.group].push(item);
+      return acc;
+    }, {});
+  }, [normalizedFilter]);
+
+  const brands = liveResults?.brands ?? [];
+  const creators = liveResults?.creators ?? [];
+  const campaigns = liveResults?.campaigns ?? [];
+  const isSearchingLive = shouldSearchServer && liveResults === undefined;
+  const hasAnyPageResults = Object.keys(filteredPageGroups).length > 0;
+  const hasAnyLiveResults =
+    brands.length > 0 || creators.length > 0 || campaigns.length > 0;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border max-w-[560px] overflow-hidden border p-0 shadow-2xl">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="border-border max-w-[580px] overflow-hidden border p-0 shadow-2xl">
         <DialogTitle className="sr-only">Command Search</DialogTitle>
-        <Command>
-          <CommandInput placeholder="Search pages..." autoFocus />
+        <Command shouldFilter={false}>
+          <CommandInput
+            value={queryText}
+            onValueChange={handleQueryChange}
+            placeholder="Search brands, creators, campaigns, or pages..."
+            autoFocus
+          />
           <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
-            {Object.entries(GROUPED_ITEMS).map(([group, items]) => (
+            {isSearchingLive ? (
+              <div className="text-muted-foreground flex items-center justify-center gap-2 py-4 text-xs">
+                <Loader2 className="size-3.5 animate-spin" />
+                Searching workspace records...
+              </div>
+            ) : null}
+
+            {!isSearchingLive && !hasAnyPageResults && !hasAnyLiveResults ? (
+              <div className="text-muted-foreground flex h-14 items-center justify-center text-sm">
+                No matching records or pages found.
+              </div>
+            ) : null}
+
+            {campaigns.length > 0 ? (
+              <CommandGroup heading="Campaigns">
+                {campaigns.map((campaign) => (
+                  <CommandItem
+                    key={campaign._id}
+                    value={`campaign-${campaign._id}`}
+                    onSelect={() => handleSelect(`/campaigns/${campaign._id}`)}
+                  >
+                    <Megaphone className="text-muted-foreground size-4 shrink-0" />
+                    <span className="truncate font-medium">{campaign.title}</span>
+                    {campaign.portalEnabled ? (
+                      <Globe className="text-primary size-3.5 shrink-0" />
+                    ) : null}
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <StatusBadge value={campaign.status} />
+                    </div>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+
+            {brands.length > 0 ? (
+              <CommandGroup heading="Brands">
+                {brands.map((brand) => (
+                  <CommandItem
+                    key={brand._id}
+                    value={`brand-${brand._id}`}
+                    onSelect={() => handleSelect("/brands")}
+                  >
+                    <Building2 className="text-muted-foreground size-4 shrink-0" />
+                    <span className="truncate font-medium">{brand.name}</span>
+                    {brand.industry ? (
+                      <span className="text-muted-foreground truncate text-xs">
+                        {brand.industry}
+                      </span>
+                    ) : null}
+                    <div className="ml-auto">
+                      <StatusBadge value={brand.status} />
+                    </div>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+
+            {creators.length > 0 ? (
+              <CommandGroup heading="Creators">
+                {creators.map((creator) => (
+                  <CommandItem
+                    key={creator._id}
+                    value={`creator-${creator._id}`}
+                    onSelect={() => handleSelect("/creators")}
+                  >
+                    <Users className="text-muted-foreground size-4 shrink-0" />
+                    <span className="truncate font-medium">
+                      {creator.displayName}
+                    </span>
+                    <span className="text-muted-foreground text-xs">
+                      {formatEnumLabel(creator.platform)}
+                    </span>
+                    <div className="ml-auto">
+                      <StatusBadge value={creator.status} />
+                    </div>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+
+            {Object.entries(filteredPageGroups).map(([group, items]) => (
               <CommandGroup key={group} heading={group}>
                 {items.map((item) => {
                   const Icon = item.icon;
                   return (
                     <CommandItem
                       key={item.url}
-                      value={item.title}
+                      value={item.url}
                       onSelect={() => handleSelect(item.url)}
                     >
-                      <Icon className="size-4" />
-                      {item.title}
+                      <Icon className="text-muted-foreground size-4 shrink-0" />
+                      <span>{item.title}</span>
                     </CommandItem>
                   );
                 })}

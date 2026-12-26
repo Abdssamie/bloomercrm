@@ -214,6 +214,8 @@ export const ENUM_LABELS: Record<string, string> = {
   // PDF template kinds
   invoice: "Invoice",
   contract: "Contract",
+  // AI draft statuses
+  archived: "Archived",
 };
 
 export function formatEnumLabel(value: string): string {

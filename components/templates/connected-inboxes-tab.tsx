@@ -99,7 +99,7 @@ export function ConnectedInboxesTab() {
   const [connectingProvider, setConnectingProvider] =
     useState<EmailProvider | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [configNotice, setConfigNotice] = useState<string | null>(null);
+  const [serviceUnavailable, setServiceUnavailable] = useState(false);
   const [disconnectTarget, setDisconnectTarget] = useState<{
     connectedAccountId: string;
     toolkitSlug: string;
@@ -108,7 +108,7 @@ export function ConnectedInboxesTab() {
 
   const handleConnect = async (provider: EmailProvider) => {
     setConnectingProvider(provider);
-    setConfigNotice(null);
+    setServiceUnavailable(false);
     try {
       const callbackUrl = `${window.location.origin}/templates?tab=inboxes`;
       const result = await connectEmailAccount({
@@ -127,7 +127,7 @@ export function ConnectedInboxesTab() {
         `Could not start ${provider} connection`,
       );
       if (isConfigurationError(message)) {
-        setConfigNotice(message);
+        setServiceUnavailable(true);
       } else {
         toast.error(message);
       }
@@ -138,7 +138,7 @@ export function ConnectedInboxesTab() {
 
   const handleSync = async () => {
     setSyncing(true);
-    setConfigNotice(null);
+    setServiceUnavailable(false);
     try {
       await syncUserConnections({
         toolkitSlugs: ["gmail", "outlook"],
@@ -150,7 +150,7 @@ export function ConnectedInboxesTab() {
         "Could not sync inbox connections",
       );
       if (isConfigurationError(message)) {
-        setConfigNotice(message);
+        setServiceUnavailable(true);
       } else {
         toast.error(message);
       }
@@ -207,32 +207,23 @@ export function ConnectedInboxesTab() {
         </Button>
       </div>
 
-      {configNotice ? (
+      {serviceUnavailable ? (
         <Card className="bg-muted/30">
           <CardHeader className="pb-3">
             <div className="flex items-start gap-2.5">
               <Info className="text-muted-foreground mt-0.5 size-4 shrink-0" />
               <div className="space-y-1">
                 <CardTitle className="text-sm font-medium">
-                  Composio setup required
+                  Inbox connection currently unavailable
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Email inbox connections are optional and require{" "}
-                  <code className="font-mono">COMPOSIO_API_KEY</code> to be set
-                  in your Convex deployment environment. You can also configure{" "}
-                  <code className="font-mono">
-                    COMPOSIO_ALLOWED_CALLBACK_ORIGINS
-                  </code>{" "}
-                  to allow this origin for OAuth callbacks.
+                  Direct Gmail and Outlook connections are not available in this
+                  workspace right now. You can still copy drafts or open them in
+                  your default mail app.
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-0">
-            <p className="text-muted-foreground bg-background rounded-md border px-3 py-2 font-mono text-xs">
-              {configNotice}
-            </p>
-          </CardContent>
         </Card>
       ) : null}
 

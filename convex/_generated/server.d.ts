@@ -30,9 +30,17 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly AI_API_KEY: string | undefined;
+  readonly AI_BASE_URL: string | undefined;
+  readonly AI_MODEL: string | undefined;
   readonly COMPOSIO_ALLOWED_CALLBACK_ORIGINS: string | undefined;
   readonly COMPOSIO_API_KEY: string | undefined;
   readonly COMPOSIO_WEBHOOK_SECRET: string | undefined;
+  readonly FIRECRAWL_API_KEY: string;
+  readonly FIRECRAWL_WEBHOOK_SECRET: string | undefined;
+  readonly GOOGLE_GENERATIVE_AI_API_KEY: string;
+  readonly SUPERMEMORY_API_KEY: string | undefined;
+  readonly TREG_TOKEN: string | undefined;
   readonly WORKOS_ACTION_SECRET: string | undefined;
   readonly WORKOS_API_KEY: string;
   readonly WORKOS_CLIENT_ID: string;

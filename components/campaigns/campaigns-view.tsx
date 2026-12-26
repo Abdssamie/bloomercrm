@@ -8,6 +8,7 @@ import {
 } from "convex/react";
 import {
   ExternalLink,
+  Globe,
   Megaphone,
   Pencil,
   Plus,
@@ -23,6 +24,7 @@ import {
   WorkspaceAuthGate,
 } from "@/components/crm/empty-state";
 import { StatusBadge } from "@/components/crm/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -613,7 +615,23 @@ export function CampaignsView() {
                 return (
                   <TableRow key={campaign._id}>
                     <TableCell className="font-medium">
-                      {campaign.title}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/campaigns/${campaign._id}`}
+                          className="text-foreground underline-offset-4 hover:underline"
+                        >
+                          {campaign.title}
+                        </Link>
+                        {campaign.portalEnabled ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 text-[11px] font-normal"
+                          >
+                            <Globe className="text-primary size-3" />
+                            Portal live
+                          </Badge>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {brandName ?? (

@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Mail,
   Megaphone,
+  Send,
   Settings,
   Users,
 } from "lucide-react";
@@ -44,6 +45,7 @@ const NAV_GROUPS: { label: string; items: NavMainItem[] }[] = [
     label: "System",
     items: [
       { title: "Templates", url: "/templates", icon: Mail },
+      { title: "Email Drafts", url: "/templates?tab=drafts", icon: Send },
       { title: "Settings", url: "/settings", icon: Settings },
     ],
   },

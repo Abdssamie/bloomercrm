@@ -9,6 +9,8 @@ import {
 import {
   Building2,
   ExternalLink,
+  Globe,
+  MailPlus,
   Pencil,
   Plus,
   Search,
@@ -17,7 +19,9 @@ import {
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/crm/address-fields";
+import { AiEnrichSheet } from "@/components/crm/ai-enrich-sheet";
 import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
+import { DraftEmailDialog } from "@/components/crm/draft-email-dialog";
 import {
   CrmEmptyState,
   WorkspaceAuthGate,
@@ -51,6 +55,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useWorkspace } from "@/components/workspace-context";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -472,6 +482,8 @@ export function BrandsView() {
   const [editingBrand, setEditingBrand] = useState<Doc<"brands"> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Doc<"brands"> | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [enrichTarget, setEnrichTarget] = useState<Doc<"brands"> | null>(null);
+  const [draftTarget, setDraftTarget] = useState<Doc<"brands"> | null>(null);
 
   const trimmedSearch = searchTerm.trim();
   const isSearching = trimmedSearch.length > 0;
@@ -633,7 +645,7 @@ export function BrandsView() {
                 <TableHead>Industry / Region</TableHead>
                 <TableHead>Last interaction</TableHead>
                 <TableHead>Email template</TableHead>
-                <TableHead className="w-[88px] text-right">Actions</TableHead>
+                <TableHead className="w-[152px] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -702,26 +714,56 @@ export function BrandsView() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          onClick={() => openEditSheet(brand)}
-                          aria-label={`Edit ${brand.name}`}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive size-8"
-                          onClick={() => setDeleteTarget(brand)}
-                          aria-label={`Delete ${brand.name}`}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
+                      <TooltipProvider>
+                        <div className="flex items-center justify-end gap-1">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => setEnrichTarget(brand)}
+                                aria-label={`Research & enrich ${brand.name}`}
+                              >
+                                <Globe className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Research &amp; enrich</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => setDraftTarget(brand)}
+                                aria-label={`Draft email for ${brand.name}`}
+                              >
+                                <MailPlus className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Draft email</TooltipContent>
+                          </Tooltip>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            onClick={() => openEditSheet(brand)}
+                            aria-label={`Edit ${brand.name}`}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:text-destructive size-8"
+                            onClick={() => setDeleteTarget(brand)}
+                            aria-label={`Delete ${brand.name}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </TooltipProvider>
                     </TableCell>
                   </TableRow>
                 );
@@ -784,6 +826,29 @@ export function BrandsView() {
         }}
         loading={deleting}
       />
+
+      {activeWorkspaceId ? (
+        <>
+          <AiEnrichSheet
+            open={enrichTarget !== null}
+            onOpenChange={(open) => {
+              if (!open) setEnrichTarget(null);
+            }}
+            workspaceId={activeWorkspaceId}
+            target={
+              enrichTarget ? { type: "brand", brand: enrichTarget } : null
+            }
+          />
+          <DraftEmailDialog
+            open={draftTarget !== null}
+            onOpenChange={(open) => {
+              if (!open) setDraftTarget(null);
+            }}
+            workspaceId={activeWorkspaceId}
+            target={draftTarget ? { type: "brand", brand: draftTarget } : null}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

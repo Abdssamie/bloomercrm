@@ -390,7 +390,7 @@ export function OverviewView() {
             </CardAction>
           </CardHeader>
           <CardFooter className="text-muted-foreground text-sm">
-            Server-computed agency margin
+            Net agency margin across deals
           </CardFooter>
         </Card>
 

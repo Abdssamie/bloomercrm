@@ -3,6 +3,7 @@
 import { useConvexAuth } from "convex/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { WorkspaceAuthGate } from "@/components/crm/empty-state";
+import { AiDraftsTab } from "@/components/templates/ai-drafts-tab";
 import { ConnectedInboxesTab } from "@/components/templates/connected-inboxes-tab";
 import { EmailTemplatesTab } from "@/components/templates/email-templates-tab";
 import { PdfTemplatesTab } from "@/components/templates/pdf-templates-tab";
@@ -10,10 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWorkspace } from "@/components/workspace-context";
 
-type TemplatesTab = "email" | "documents" | "inboxes";
+type TemplatesTab = "email" | "drafts" | "documents" | "inboxes";
 
 function parseTemplatesTab(value: string | null): TemplatesTab {
-  if (value === "documents" || value === "inboxes") {
+  if (value === "drafts" || value === "documents" || value === "inboxes") {
     return value;
   }
   return "email";
@@ -70,12 +71,17 @@ export function TemplatesView() {
       >
         <TabsList>
           <TabsTrigger value="email">Email templates</TabsTrigger>
+          <TabsTrigger value="drafts">Drafts</TabsTrigger>
           <TabsTrigger value="documents">Document templates</TabsTrigger>
           <TabsTrigger value="inboxes">Connected inboxes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="email">
           <EmailTemplatesTab workspaceId={activeWorkspaceId} />
+        </TabsContent>
+
+        <TabsContent value="drafts">
+          <AiDraftsTab workspaceId={activeWorkspaceId} />
         </TabsContent>
 
         <TabsContent value="documents">

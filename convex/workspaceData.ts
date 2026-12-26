@@ -64,6 +64,8 @@ export const getOptions = query({
         name: b.name,
         contactName: b.contactName,
         contactEmail: b.contactEmail,
+        industry: b.industry,
+        website: b.website,
       })),
       creators: creators.map((c) => ({
         _id: c._id,
@@ -71,12 +73,15 @@ export const getOptions = query({
         legalName: c.legalName,
         contactEmail: c.contactEmail,
         platform: c.platform,
+        followers: c.followers,
+        engagementRate: c.engagementRate,
         typicalPayout: c.typicalPayout,
       })),
       campaigns: campaigns.map((c) => ({
         _id: c._id,
         brandId: c.brandId,
         title: c.title,
+        objective: c.objective,
         currencyCode: c.currencyCode,
         status: c.status,
       })),
@@ -88,6 +93,7 @@ export const getOptions = query({
         brandPrice: d.brandPrice,
         creatorPayout: d.creatorPayout,
         agencyMargin: d.agencyMargin,
+        deliverablesSummary: d.deliverablesSummary,
       })),
       emailTemplates: emailTemplates.map((t) => ({
         _id: t._id,

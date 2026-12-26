@@ -9,14 +9,20 @@ import {
 } from "convex/react";
 import {
   CheckCircle2,
+  Columns3,
   ExternalLink,
   FileText,
+  GripVertical,
   Handshake,
+  LayoutList,
   Loader2,
+  Megaphone,
+  MessageSquare,
   Pencil,
   Plus,
   Trash2,
   Upload,
+  User,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -29,6 +35,18 @@ import {
   WorkspaceAuthGate,
 } from "@/components/crm/empty-state";
 import { StatusBadge } from "@/components/crm/status-badge";
+import { Frame, FramePanel } from "@/components/reui/frame";
+import {
+  Kanban,
+  KanbanBoard,
+  KanbanColumn,
+  KanbanColumnContent,
+  KanbanItem,
+  KanbanItemHandle,
+  type KanbanMoveEvent,
+  KanbanOverlay,
+} from "@/components/reui/kanban";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,6 +76,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useWorkspace } from "@/components/workspace-context";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -522,7 +547,7 @@ function DealFormSheetContent({
           <div>
             <p className="font-medium">Estimated agency margin</p>
             <p className="text-muted-foreground text-xs">
-              Server recomputes and stores margin on save.
+              Calculated automatically from brand price and creator payout.
             </p>
           </div>
           <span className="font-mono font-semibold tabular-nums">
@@ -799,6 +824,10 @@ export function DealsView() {
   const [workflowFilter, setWorkflowFilter] = useState<string>(ALL_VALUE);
   const [invoiceFilter, setInvoiceFilter] = useState<string>(ALL_VALUE);
   const [campaignFilter, setCampaignFilter] = useState<string>(ALL_VALUE);
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
+  const [pendingWorkflowOverrides, setPendingWorkflowOverrides] = useState<
+    Record<string, DealWorkflowStatus>
+  >({});
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingDeal, setEditingDeal] = useState<Doc<"deals"> | null>(null);
@@ -900,6 +929,65 @@ export function DealsView() {
     workflowFilter !== ALL_VALUE ||
     invoiceFilter !== ALL_VALUE ||
     campaignFilter !== ALL_VALUE;
+
+  const dealsById = useMemo(
+    () => new Map(filteredDeals.map((deal) => [deal._id as string, deal])),
+    [filteredDeals],
+  );
+
+  const kanbanColumns = useMemo(() => {
+    const grouped: Record<string, Doc<"deals">[]> = {};
+    for (const statusKey of DEAL_WORKFLOW_STATUSES) {
+      grouped[statusKey] = [];
+    }
+    for (const deal of filteredDeals) {
+      const effectiveStatus =
+        pendingWorkflowOverrides[deal._id] ?? deal.workflowStatus;
+      if (grouped[effectiveStatus]) {
+        grouped[effectiveStatus].push(deal);
+      }
+    }
+    return grouped;
+  }, [filteredDeals, pendingWorkflowOverrides]);
+
+  const handleKanbanMove = async (move: KanbanMoveEvent) => {
+    if (!workspaceId) return;
+    if (move.activeContainer === move.overContainer) {
+      return;
+    }
+    const dealId = String(move.event.active.id) as Id<"deals">;
+    const nextStatus = move.overContainer as DealWorkflowStatus;
+    if (!DEAL_WORKFLOW_STATUSES.includes(nextStatus)) {
+      return;
+    }
+
+    setPendingWorkflowOverrides((prev) => ({
+      ...prev,
+      [dealId]: nextStatus,
+    }));
+
+    try {
+      await updateWorkflowStatus({
+        workspaceId,
+        dealId,
+        workflowStatus: nextStatus,
+      });
+      toast.success(`Moved deal to ${formatEnumLabel(nextStatus)}.`);
+    } catch (error) {
+      toast.error(
+        getErrorMessage(
+          error,
+          "Could not move deal. Reverted to previous column.",
+        ),
+      );
+    } finally {
+      setPendingWorkflowOverrides((prev) => {
+        const next = { ...prev };
+        delete next[dealId];
+        return next;
+      });
+    }
+  };
 
   const openCreateSheet = () => {
     setEditingDeal(null);
@@ -1114,10 +1202,34 @@ export function DealsView() {
           </Button>
         ) : null}
 
-        <Button className="ml-auto" onClick={openCreateSheet}>
-          <Plus className="size-4" />
-          New deal
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          <ToggleGroup
+            type="single"
+            value={viewMode}
+            onValueChange={(value) => {
+              if (value === "list" || value === "kanban") {
+                setViewMode(value);
+              }
+            }}
+            variant="outline"
+            size="sm"
+            aria-label="Deals view mode"
+          >
+            <ToggleGroupItem value="list" aria-label="List view">
+              <LayoutList className="size-4" />
+              <span className="hidden sm:inline">List</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="kanban" aria-label="Kanban view">
+              <Columns3 className="size-4" />
+              <span className="hidden sm:inline">Kanban</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
+
+          <Button onClick={openCreateSheet}>
+            <Plus className="size-4" />
+            New deal
+          </Button>
+        </div>
       </div>
 
       {hasSecondaryFilter && status === "CanLoadMore" ? (
@@ -1143,7 +1255,7 @@ export function DealsView() {
           description={
             hasAnyFilter
               ? "Try adjusting your filters or load more deals if additional filters are combined."
-              : "Create a deal to track creator pricing, server-computed agency margins, workflow, and invoices."
+              : "Create a deal to track creator pricing, automatic agency margins, workflow, and invoices."
           }
           action={
             hasAnyFilter ? (
@@ -1165,6 +1277,203 @@ export function DealsView() {
             )
           }
         />
+      ) : viewMode === "kanban" ? (
+        <TooltipProvider>
+          <Kanban
+            value={kanbanColumns}
+            onValueChange={() => {}}
+            onMove={(move) => void handleKanbanMove(move)}
+            getItemValue={(deal) => deal._id}
+          >
+            <div className="overflow-x-auto pb-3">
+              <KanbanBoard className="flex auto-rows-auto flex-nowrap items-start gap-3 sm:grid-cols-none">
+                {DEAL_WORKFLOW_STATUSES.map((columnStatus) => {
+                  const items = kanbanColumns[columnStatus] ?? [];
+                  const columnTotal = items.reduce(
+                    (sum, item) => sum + (item.brandPrice ?? 0),
+                    0,
+                  );
+
+                  return (
+                    <KanbanColumn
+                      key={columnStatus}
+                      value={columnStatus}
+                      disabled
+                      className="w-[280px] shrink-0"
+                    >
+                      <Frame spacing="xs" className="min-h-[260px]">
+                        <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-semibold">
+                              {formatEnumLabel(columnStatus)}
+                            </span>
+                            <Badge
+                              variant="secondary"
+                              className="h-5 px-1.5 font-mono text-[11px] tabular-nums"
+                            >
+                              {items.length}
+                            </Badge>
+                          </div>
+                          {columnTotal > 0 ? (
+                            <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
+                              {formatMoney(columnTotal, fallbackCurrency)}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <KanbanColumnContent
+                          value={columnStatus}
+                          className="min-h-[180px] gap-2"
+                        >
+                          {items.length === 0 ? (
+                            <div className="text-muted-foreground flex h-24 items-center justify-center rounded-md border border-dashed text-xs">
+                              Drop deals here
+                            </div>
+                          ) : (
+                            items.map((deal) => {
+                              const campaign = campaignsById.get(
+                                deal.campaignId,
+                              );
+                              const creator = creatorsById.get(deal.creatorId);
+                              const currency =
+                                campaign?.currencyCode ?? fallbackCurrency;
+
+                              return (
+                                <KanbanItem key={deal._id} value={deal._id}>
+                                  <FramePanel className="space-y-2.5 p-3">
+                                    <div className="flex items-start justify-between gap-1.5">
+                                      <KanbanItemHandle className="text-muted-foreground hover:text-foreground -ml-1 flex items-start gap-1">
+                                        <GripVertical className="mt-0.5 size-3.5 shrink-0" />
+                                        <span className="text-foreground line-clamp-2 text-left text-xs font-semibold leading-snug">
+                                          {deal.name}
+                                        </span>
+                                      </KanbanItemHandle>
+                                      <div
+                                        className="flex shrink-0 items-center gap-0.5"
+                                        onPointerDown={(event) =>
+                                          event.stopPropagation()
+                                        }
+                                      >
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-6"
+                                          onClick={() => openEditSheet(deal)}
+                                          aria-label={`Edit ${deal.name}`}
+                                        >
+                                          <Pencil className="size-3" />
+                                        </Button>
+                                      </div>
+                                    </div>
+
+                                    <div className="text-muted-foreground space-y-1 text-[11px]">
+                                      <div className="flex items-center gap-1.5">
+                                        <User className="size-3 shrink-0" />
+                                        <span className="truncate">
+                                          {creator?.displayName ?? "—"}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5">
+                                        <Megaphone className="size-3 shrink-0" />
+                                        {campaign ? (
+                                          <Link
+                                            href={`/campaigns/${campaign._id}`}
+                                            onPointerDown={(event) =>
+                                              event.stopPropagation()
+                                            }
+                                            className="hover:text-foreground truncate underline-offset-2 hover:underline"
+                                          >
+                                            {campaign.title}
+                                          </Link>
+                                        ) : (
+                                          <span>—</span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="bg-muted/40 flex items-center justify-between rounded border px-2 py-1.5 font-mono text-[11px] tabular-nums">
+                                      <div>
+                                        <div className="text-muted-foreground text-[10px]">
+                                          Brand
+                                        </div>
+                                        <div className="font-semibold">
+                                          {formatMoney(deal.brandPrice, currency)}
+                                        </div>
+                                      </div>
+                                      <div className="text-right">
+                                        <div className="text-muted-foreground text-[10px]">
+                                          Margin
+                                        </div>
+                                        <div className="font-semibold">
+                                          {formatMoney(
+                                            deal.agencyMargin,
+                                            currency,
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <StatusBadge
+                                          value={deal.shortlistStatus}
+                                        />
+                                        <StatusBadge
+                                          value={deal.invoiceStatus}
+                                        />
+                                      </div>
+                                      {deal.brandFeedback ? (
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <span className="text-muted-foreground inline-flex items-center">
+                                              <MessageSquare className="size-3.5" />
+                                            </span>
+                                          </TooltipTrigger>
+                                          <TooltipContent className="max-w-xs">
+                                            Brand feedback: {deal.brandFeedback}
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      ) : null}
+                                    </div>
+                                  </FramePanel>
+                                </KanbanItem>
+                              );
+                            })
+                          )}
+                        </KanbanColumnContent>
+                      </Frame>
+                    </KanbanColumn>
+                  );
+                })}
+              </KanbanBoard>
+            </div>
+
+            <KanbanOverlay>
+              {({ value }) => {
+                const deal = dealsById.get(String(value));
+                if (!deal) return null;
+                const campaign = campaignsById.get(deal.campaignId);
+                const creator = creatorsById.get(deal.creatorId);
+                const currency = campaign?.currencyCode ?? fallbackCurrency;
+                return (
+                  <Frame spacing="xs" className="w-[272px] shadow-xl">
+                    <FramePanel className="space-y-2 p-3">
+                      <div className="text-xs font-semibold">{deal.name}</div>
+                      <div className="text-muted-foreground text-[11px]">
+                        {creator?.displayName ?? "—"} ·{" "}
+                        {campaign?.title ?? "—"}
+                      </div>
+                      <div className="font-mono text-xs font-medium tabular-nums">
+                        {formatMoney(deal.brandPrice, currency)}
+                      </div>
+                    </FramePanel>
+                  </Frame>
+                );
+              }}
+            </KanbanOverlay>
+          </Kanban>
+        </TooltipProvider>
       ) : (
         <Card className="overflow-hidden py-0">
           <div className="overflow-x-auto">
@@ -1209,7 +1518,16 @@ export function DealsView() {
 
                       <TableCell className="min-w-[170px] align-top">
                         <div className="text-sm font-medium">
-                          {campaign?.title ?? "—"}
+                          {campaign ? (
+                            <Link
+                              href={`/campaigns/${campaign._id}`}
+                              className="underline-offset-4 hover:underline"
+                            >
+                              {campaign.title}
+                            </Link>
+                          ) : (
+                            "—"
+                          )}
                         </div>
                         <div className="text-muted-foreground text-xs">
                           {brand?.name ?? "—"}

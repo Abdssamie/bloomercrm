@@ -1,7 +1,7 @@
 import { Composio } from "@composio/convex";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
-import { action, env, query } from "./_generated/server";
+import { action, env, internalQuery, query } from "./_generated/server";
 
 const EMAIL_TOOLKITS = ["gmail", "outlook"] as const;
 const emailToolkitValidator = v.union(v.literal("gmail"), v.literal("outlook"));
@@ -88,6 +88,26 @@ export const connectEmailAccount = action({
 });
 
 export const listEmailConnections = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return [];
+    }
+
+    const connections = await composio.listConnections(ctx, {
+      userId: identity.subject,
+    });
+
+    return connections.filter(
+      (connection) =>
+        connection.toolkitSlug === "gmail" ||
+        connection.toolkitSlug === "outlook",
+    );
+  },
+});
+
+export const listEmailConnectionsInternal = internalQuery({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();

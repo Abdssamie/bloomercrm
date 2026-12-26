@@ -7,7 +7,7 @@ import {
   FileCode2,
   Pencil,
   Plus,
-  Sparkles,
+  FilePlus2,
   Trash2,
 } from "lucide-react";
 import { type FormEvent, useMemo, useRef, useState } from "react";
@@ -603,7 +603,7 @@ export function PdfTemplatesTab({
             onClick={() => void handleSeedDefaults()}
             disabled={seeding || !canManageTemplates}
           >
-            <Sparkles className="size-4" />
+            <FilePlus2 className="size-4" />
             {seeding ? "Seeding..." : "Seed defaults"}
           </Button>
           <Button onClick={openCreate} disabled={!canManageTemplates}>
@@ -637,7 +637,7 @@ export function PdfTemplatesTab({
                 onClick={() => void handleSeedDefaults()}
                 disabled={seeding}
               >
-                <Sparkles className="size-4" />
+                <FilePlus2 className="size-4" />
                 Seed defaults
               </Button>
               <Button onClick={openCreate}>

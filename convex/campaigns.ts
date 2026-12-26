@@ -1,13 +1,48 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, query, type MutationCtx } from "./_generated/server";
 import {
   applyClearFields,
   omitUndefined,
   requireWorkspaceMember,
+  slugify,
 } from "./lib/auth";
 import { campaignStatusValidator } from "./lib/validators";
+
+const DETAIL_DEALS_LIMIT = 200;
+const DETAIL_TASKS_LIMIT = 100;
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function generatePortalToken(): string {
+  const partA = crypto.randomUUID().replaceAll("-", "");
+  const partB = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+  return `${partA}${partB}`;
+}
+
+async function resolveUniquePortalSlug(
+  ctx: MutationCtx,
+  desired: string,
+  excludeCampaignId?: Id<"campaigns">,
+): Promise<string> {
+  const base = slugify(desired);
+  let candidate = base;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const existing = await ctx.db
+      .query("campaigns")
+      .withIndex("by_portal_slug", (q) => q.eq("portalSlug", candidate))
+      .first();
+    if (!existing || existing._id === excludeCampaignId) {
+      return candidate;
+    }
+    const suffix = crypto.randomUUID().replaceAll("-", "").slice(0, 6);
+    candidate = `${base}-${suffix}`;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
 
 export const list = query({
   args: {
@@ -74,6 +109,232 @@ export const get = query({
   },
 });
 
+export const getDetail = query({
+  args: {
+    workspaceId: v.id("workspaces"),
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceMember(ctx, args.workspaceId);
+    const campaign = await ctx.db.get("campaigns", args.campaignId);
+    if (!campaign || campaign.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Campaign not found" });
+    }
+
+    const [brand, rawDeals, rawTasks] = await Promise.all([
+      ctx.db.get("brands", campaign.brandId),
+      ctx.db
+        .query("deals")
+        .withIndex("by_workspace_campaign", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("campaignId", args.campaignId),
+        )
+        .order("desc")
+        .take(DETAIL_DEALS_LIMIT + 1),
+      ctx.db
+        .query("tasks")
+        .withIndex("by_workspace_campaign", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("campaignId", args.campaignId),
+        )
+        .order("desc")
+        .take(DETAIL_TASKS_LIMIT + 1),
+    ]);
+
+    const dealsTruncated = rawDeals.length > DETAIL_DEALS_LIMIT;
+    const tasksTruncated = rawTasks.length > DETAIL_TASKS_LIMIT;
+    const boundedDeals = rawDeals.slice(0, DETAIL_DEALS_LIMIT);
+    const boundedTasks = rawTasks.slice(0, DETAIL_TASKS_LIMIT);
+
+    const deals = await Promise.all(
+      boundedDeals.map(async (deal) => {
+        const creator = await ctx.db.get("creators", deal.creatorId);
+        return {
+          ...deal,
+          creator: creator
+            ? {
+                _id: creator._id,
+                displayName: creator.displayName,
+                platform: creator.platform,
+                followers: creator.followers,
+                engagementRate: creator.engagementRate,
+                cpm: creator.cpm,
+                profileUrl: creator.profileUrl,
+              }
+            : null,
+        };
+      }),
+    );
+
+    const tasks = await Promise.all(
+      boundedTasks.map(async (task) => {
+        const assignee = task.assigneeUserId
+          ? await ctx.db.get("users", task.assigneeUserId)
+          : null;
+        return {
+          ...task,
+          assignee: assignee
+            ? {
+                _id: assignee._id,
+                name: assignee.name,
+                email: assignee.email,
+              }
+            : null,
+        };
+      }),
+    );
+
+    let committedBrandPrice = 0;
+    let projectedAgencyMargin = 0;
+    let paidAgencyMargin = 0;
+    let overdueInvoiceTotal = 0;
+    const shortlistCounts = {
+      proposed: 0,
+      brand_approved: 0,
+      rejected: 0,
+    };
+
+    for (const deal of boundedDeals) {
+      shortlistCounts[deal.shortlistStatus] += 1;
+      const brandPrice = deal.brandPrice ?? 0;
+      const agencyMargin = deal.agencyMargin ?? 0;
+
+      if (deal.shortlistStatus !== "rejected") {
+        committedBrandPrice += brandPrice;
+        projectedAgencyMargin += agencyMargin;
+      }
+      if (deal.invoiceStatus === "paid") {
+        paidAgencyMargin += agencyMargin;
+      }
+      if (deal.invoiceStatus === "overdue") {
+        overdueInvoiceTotal += brandPrice;
+      }
+    }
+
+    committedBrandPrice = roundCurrency(committedBrandPrice);
+    projectedAgencyMargin = roundCurrency(projectedAgencyMargin);
+    paidAgencyMargin = roundCurrency(paidAgencyMargin);
+    overdueInvoiceTotal = roundCurrency(overdueInvoiceTotal);
+
+    const totalBudget = campaign.totalBudget;
+    const remainingBudget =
+      totalBudget !== undefined
+        ? roundCurrency(totalBudget - committedBrandPrice)
+        : undefined;
+    const budgetUtilizationPct =
+      totalBudget !== undefined && totalBudget > 0
+        ? Math.round((committedBrandPrice / totalBudget) * 1000) / 10
+        : 0;
+
+    return {
+      campaign,
+      brand,
+      deals,
+      tasks,
+      rollups: {
+        totalBudget,
+        committedBrandPrice,
+        remainingBudget,
+        budgetUtilizationPct,
+        projectedAgencyMargin,
+        paidAgencyMargin,
+        overdueInvoiceTotal,
+        shortlistCounts,
+        totalDeals: boundedDeals.length,
+        openTasks: boundedTasks.filter((t) => t.status !== "done").length,
+      },
+      truncated: dealsTruncated || tasksTruncated,
+    };
+  },
+});
+
+export const enablePortal = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceMember(ctx, args.workspaceId);
+    const campaign = await ctx.db.get("campaigns", args.campaignId);
+    if (!campaign || campaign.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Campaign not found" });
+    }
+
+    const portalSlug = await resolveUniquePortalSlug(
+      ctx,
+      campaign.portalSlug?.trim() || campaign.title,
+      campaign._id,
+    );
+    const portalToken = campaign.portalToken?.trim() || generatePortalToken();
+
+    await ctx.db.patch("campaigns", campaign._id, {
+      portalSlug,
+      portalToken,
+      portalEnabled: true,
+      updatedAt: Date.now(),
+    });
+
+    return {
+      portalSlug,
+      portalToken,
+      portalEnabled: true,
+    };
+  },
+});
+
+export const disablePortal = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceMember(ctx, args.workspaceId);
+    const campaign = await ctx.db.get("campaigns", args.campaignId);
+    if (!campaign || campaign.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Campaign not found" });
+    }
+
+    await ctx.db.patch("campaigns", campaign._id, {
+      portalEnabled: false,
+      updatedAt: Date.now(),
+    });
+
+    return { portalEnabled: false };
+  },
+});
+
+export const rotatePortalToken = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceMember(ctx, args.workspaceId);
+    const campaign = await ctx.db.get("campaigns", args.campaignId);
+    if (!campaign || campaign.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Campaign not found" });
+    }
+
+    const portalSlug = await resolveUniquePortalSlug(
+      ctx,
+      campaign.portalSlug?.trim() || campaign.title,
+      campaign._id,
+    );
+    const portalToken = generatePortalToken();
+
+    await ctx.db.patch("campaigns", campaign._id, {
+      portalSlug,
+      portalToken,
+      portalEnabled: true,
+      updatedAt: Date.now(),
+    });
+
+    return {
+      portalSlug,
+      portalToken,
+      portalEnabled: true,
+    };
+  },
+});
+
 export const create = mutation({
   args: {
     workspaceId: v.id("workspaces"),
@@ -100,13 +361,17 @@ export const create = mutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "Brand not found" });
     }
 
+    const portalSlug = args.portalSlug?.trim()
+      ? await resolveUniquePortalSlug(ctx, args.portalSlug)
+      : undefined;
+
     return await ctx.db.insert("campaigns", {
       workspaceId: args.workspaceId,
       brandId: args.brandId,
       title,
       objective: args.objective,
       briefUrl: args.briefUrl,
-      portalSlug: args.portalSlug,
+      portalSlug,
       totalBudget: args.totalBudget,
       currencyCode: (args.currencyCode ?? "EUR").toUpperCase(),
       startDate: args.startDate,
@@ -183,6 +448,12 @@ export const update = mutation({
     }
     if (patch.currencyCode !== undefined) {
       patch.currencyCode = patch.currencyCode.toUpperCase();
+    }
+    if (patch.portalSlug !== undefined) {
+      const normalized = patch.portalSlug.trim();
+      patch.portalSlug = normalized
+        ? await resolveUniquePortalSlug(ctx, normalized, args.campaignId)
+        : undefined;
     }
 
     await ctx.db.patch("campaigns", args.campaignId, patch);

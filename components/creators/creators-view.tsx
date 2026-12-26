@@ -6,11 +6,22 @@ import {
   usePaginatedQuery,
   useQuery,
 } from "convex/react";
-import { ExternalLink, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import {
+  ExternalLink,
+  Globe,
+  MailPlus,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/crm/address-fields";
+import { AiEnrichSheet } from "@/components/crm/ai-enrich-sheet";
 import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
+import { DraftEmailDialog } from "@/components/crm/draft-email-dialog";
 import {
   CrmEmptyState,
   WorkspaceAuthGate,
@@ -46,6 +57,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useWorkspace } from "@/components/workspace-context";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -603,6 +620,10 @@ export function CreatorsView() {
     null,
   );
   const [deleting, setDeleting] = useState(false);
+  const [enrichTarget, setEnrichTarget] = useState<Doc<"creators"> | null>(
+    null,
+  );
+  const [draftTarget, setDraftTarget] = useState<Doc<"creators"> | null>(null);
 
   const trimmedSearch = searchTerm.trim();
   const isSearching = trimmedSearch.length > 0;
@@ -800,7 +821,7 @@ export function CreatorsView() {
                 <TableHead>Followers / Engagement</TableHead>
                 <TableHead>Typical payout / Margin</TableHead>
                 <TableHead>Contact email</TableHead>
-                <TableHead className="w-[88px] text-right">Actions</TableHead>
+                <TableHead className="w-[152px] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -876,26 +897,56 @@ export function CreatorsView() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          onClick={() => openEditSheet(creator)}
-                          aria-label={`Edit ${creator.displayName}`}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive size-8"
-                          onClick={() => setDeleteTarget(creator)}
-                          aria-label={`Delete ${creator.displayName}`}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
+                      <TooltipProvider>
+                        <div className="flex items-center justify-end gap-1">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => setEnrichTarget(creator)}
+                                aria-label={`Research & enrich ${creator.displayName}`}
+                              >
+                                <Globe className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Research &amp; enrich</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => setDraftTarget(creator)}
+                                aria-label={`Draft email for ${creator.displayName}`}
+                              >
+                                <MailPlus className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Draft email</TooltipContent>
+                          </Tooltip>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            onClick={() => openEditSheet(creator)}
+                            aria-label={`Edit ${creator.displayName}`}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:text-destructive size-8"
+                            onClick={() => setDeleteTarget(creator)}
+                            aria-label={`Delete ${creator.displayName}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </TooltipProvider>
                     </TableCell>
                   </TableRow>
                 );
@@ -959,6 +1010,33 @@ export function CreatorsView() {
         }}
         loading={deleting}
       />
+
+      {activeWorkspaceId ? (
+        <>
+          <AiEnrichSheet
+            open={enrichTarget !== null}
+            onOpenChange={(open) => {
+              if (!open) setEnrichTarget(null);
+            }}
+            workspaceId={activeWorkspaceId}
+            target={
+              enrichTarget
+                ? { type: "creator", creator: enrichTarget }
+                : null
+            }
+          />
+          <DraftEmailDialog
+            open={draftTarget !== null}
+            onOpenChange={(open) => {
+              if (!open) setDraftTarget(null);
+            }}
+            workspaceId={activeWorkspaceId}
+            target={
+              draftTarget ? { type: "creator", creator: draftTarget } : null
+            }
+          />
+        </>
+      ) : null}
     </div>
   );
 }

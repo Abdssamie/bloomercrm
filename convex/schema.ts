@@ -2,6 +2,9 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   addressValidator,
+  aiDraftAudienceValidator,
+  aiDraftSourceValidator,
+  aiDraftStatusValidator,
   brandStatusValidator,
   campaignStatusValidator,
   contractSignerTypeValidator,
@@ -152,6 +155,8 @@ export default defineSchema({
     objective: v.optional(v.string()),
     briefUrl: v.optional(v.string()),
     portalSlug: v.optional(v.string()),
+    portalEnabled: v.optional(v.boolean()),
+    portalToken: v.optional(v.string()),
     totalBudget: v.optional(v.number()),
     currencyCode: v.string(),
     startDate: v.optional(v.string()),
@@ -162,6 +167,7 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_brand", ["workspaceId", "brandId"])
     .index("by_workspace_status", ["workspaceId", "status"])
+    .index("by_portal_slug", ["portalSlug"])
     .searchIndex("search_title", {
       searchField: "title",
       filterFields: ["workspaceId", "status"],
@@ -182,6 +188,7 @@ export default defineSchema({
     invoiceStorageId: v.optional(v.id("_storage")),
     invoiceGeneratedAt: v.optional(v.number()),
     shortlistStatus: shortlistStatusValidator,
+    brandFeedback: v.optional(v.string()),
     workflowStatus: dealWorkflowStatusValidator,
     deliverablesSummary: v.optional(v.string()),
     timelines: v.optional(v.string()),
@@ -235,4 +242,37 @@ export default defineSchema({
     .index("by_workspace_status", ["workspaceId", "status"])
     .index("by_workspace_campaign", ["workspaceId", "campaignId"])
     .index("by_workspace_deal", ["workspaceId", "dealId"]),
+
+  aiDrafts: defineTable({
+    workspaceId: v.id("workspaces"),
+    audience: aiDraftAudienceValidator,
+    brandId: v.optional(v.id("brands")),
+    creatorId: v.optional(v.id("creators")),
+    campaignId: v.optional(v.id("campaigns")),
+    emailTemplateId: v.optional(v.id("emailTemplates")),
+    recipientName: v.optional(v.string()),
+    recipientEmail: v.optional(v.string()),
+    subject: v.string(),
+    body: v.string(),
+    status: aiDraftStatusValidator,
+    sources: v.optional(v.array(aiDraftSourceValidator)),
+    model: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
+    createdByUserId: v.optional(v.id("users")),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_status", ["workspaceId", "status"])
+    .index("by_workspace_brand", ["workspaceId", "brandId"])
+    .index("by_workspace_creator", ["workspaceId", "creatorId"]),
+
+  agentThreads: defineTable({
+    workspaceId: v.id("workspaces"),
+    userId: v.id("users"),
+    threadId: v.string(),
+    title: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace_user", ["workspaceId", "userId"])
+    .index("by_thread_id", ["threadId"]),
 });
