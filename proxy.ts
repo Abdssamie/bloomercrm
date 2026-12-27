@@ -4,6 +4,7 @@ export default authkitProxy({
   middlewareAuth: {
     enabled: true,
     unauthenticatedPaths: [
+      "/",
       "/sign-in",
       "/sign-up",
       "/sign-out",

@@ -33,7 +33,7 @@ export default function GlobalError({
                 </h1>
                 <p className="text-sm text-muted-foreground">
                   An unexpected error interrupted this page. Try reloading the
-                  view or return to the overview.
+                  view or return home.
                 </p>
               </div>
             </div>
@@ -45,7 +45,7 @@ export default function GlobalError({
               <Button asChild variant="outline">
                 <Link href="/">
                   <Home className="size-4" aria-hidden="true" />
-                  Return to overview
+                  Return home
                 </Link>
               </Button>
             </div>

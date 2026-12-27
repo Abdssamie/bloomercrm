@@ -36,6 +36,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# cloudflare / opennext
+/.open-next/
+/.wrangler/
+
+# playwright mcp logs
+/.playwright-mcp/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

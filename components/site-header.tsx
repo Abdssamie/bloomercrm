@@ -1,10 +1,11 @@
 "use client";
 
-import { Compass, MessageSquare } from "lucide-react";
+import { Award, Compass, MessageSquare } from "lucide-react";
 import * as React from "react";
 import { useCopilot } from "@/components/ai/copilot-drawer";
 import { CommandSearch, SearchTrigger } from "@/components/command-search";
 import { ModeToggle } from "@/components/mode-toggle";
+import { useJudgeTour } from "@/components/onboarding/judge-tour";
 import { useProductTour } from "@/components/onboarding/product-tour";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -13,7 +14,8 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 export function SiteHeader() {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const { open: copilotOpen, toggleOpen: toggleCopilot } = useCopilot();
-  const { startTour } = useProductTour();
+  const { startTour, stopTour } = useProductTour();
+  const { startJudgeTour, stopJudgeTour } = useJudgeTour();
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -44,11 +46,30 @@ export function SiteHeader() {
               type="button"
               variant="ghost"
               size="sm"
+              data-tour="judge-tour-trigger"
+              aria-label="Judge tour"
+              title="Judge tour (partner showcase)"
+              className="h-8 gap-1.5 px-2 text-xs @xl/header:px-2.5"
+              onClick={() => {
+                stopTour();
+                startJudgeTour();
+              }}
+            >
+              <Award className="text-primary size-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden @xl/header:inline">Judge tour</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               data-tour="tour-replay"
               aria-label="Product tour"
               title="Product tour"
               className="h-8 gap-1.5 px-2 text-xs @xl/header:px-2.5"
-              onClick={startTour}
+              onClick={() => {
+                stopJudgeTour();
+                startTour();
+              }}
             >
               <Compass className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden @xl/header:inline">Product tour</span>

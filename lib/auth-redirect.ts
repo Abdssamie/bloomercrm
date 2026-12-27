@@ -1,9 +1,9 @@
 export function sanitizeReturnTo(value: string | null | undefined): string {
   if (!value) {
-    return "/";
+    return "/dashboard";
   }
   if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/";
+    return "/dashboard";
   }
   return value;
 }

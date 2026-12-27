@@ -25,6 +25,8 @@ import { useWorkspace } from "@/components/workspace-context";
 const TOUR_STORAGE_KEY = "bloomshine:product-tour-completed:v1";
 const TOUR_PENDING_KEY = "bloomshine:product-tour-pending:v1";
 const TOUR_STORAGE_EVENT = "bloomshine:product-tour-change";
+const JUDGE_STEP_STORAGE_KEY = "bloomshine:judge-tour-step:v1";
+const JUDGE_TOUR_EVENT = "bloomshine:judge-tour-change";
 
 interface ProductTourContextValue {
   hasCompletedTour: boolean;
@@ -49,10 +51,24 @@ const getServerMounted = () => false;
 function subscribeTourStorage(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener(TOUR_STORAGE_EVENT, callback);
+  window.addEventListener(JUDGE_TOUR_EVENT, callback);
   return () => {
     window.removeEventListener("storage", callback);
     window.removeEventListener(TOUR_STORAGE_EVENT, callback);
+    window.removeEventListener(JUDGE_TOUR_EVENT, callback);
   };
+}
+
+function getStoredJudgeTourActive(): boolean {
+  try {
+    return window.sessionStorage.getItem(JUDGE_STEP_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function getServerJudgeTourActive(): boolean {
+  return false;
 }
 
 function getStoredTourCompleted(): boolean {
@@ -122,6 +138,11 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
     getStoredTourPending,
     getServerTourPending,
   );
+  const isJudgeTourActive = useSyncExternalStore(
+    subscribeTourStorage,
+    getStoredJudgeTourActive,
+    getServerJudgeTourActive,
+  );
 
   const [manualRun, setManualRun] = useState(false);
   const [runId, setRunId] = useState(0);
@@ -131,23 +152,25 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
     isAuthenticated &&
     !isWorkspaceLoading &&
     Boolean(activeWorkspaceId) &&
-    pathname === "/" &&
-    !hasCompletedTour;
+    pathname === "/dashboard" &&
+    !hasCompletedTour &&
+    !isJudgeTourActive;
 
   const shouldRunPending =
     isMounted &&
     isAuthenticated &&
     !isWorkspaceLoading &&
     Boolean(activeWorkspaceId) &&
-    pathname === "/" &&
-    isPendingTour;
+    pathname === "/dashboard" &&
+    isPendingTour &&
+    !isJudgeTourActive;
 
   const isTourRunning = isMounted && (manualRun || shouldRunPending || shouldAutoStart);
 
   const startTour = useCallback(() => {
-    if (pathname !== "/") {
+    if (pathname !== "/dashboard") {
       setPendingTour(true);
-      router.push("/");
+      router.push("/dashboard");
       return;
     }
     setPendingTour(false);

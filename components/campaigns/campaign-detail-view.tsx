@@ -516,7 +516,7 @@ export function CampaignDetailView({ campaignId }: { campaignId: string }) {
           </Frame>
         </div>
 
-        <Frame spacing="sm">
+        <Frame spacing="sm" data-tour="campaign-portal-card">
           <FramePanel className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">

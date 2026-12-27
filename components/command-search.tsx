@@ -112,7 +112,7 @@ interface SearchItem {
 }
 
 const SEARCH_ITEMS: SearchItem[] = [
-  { title: "Overview", url: "/", group: "Workspace", icon: LayoutDashboard },
+  { title: "Overview", url: "/dashboard", group: "Workspace", icon: LayoutDashboard },
   { title: "Brands", url: "/brands", group: "Workspace", icon: Building2 },
   { title: "Campaigns", url: "/campaigns", group: "Workspace", icon: Megaphone },
   { title: "Creators", url: "/creators", group: "Workspace", icon: Users },

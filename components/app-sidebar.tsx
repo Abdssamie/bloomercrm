@@ -29,7 +29,7 @@ const NAV_GROUPS: { label: string; items: NavMainItem[] }[] = [
   {
     label: "Workspace",
     items: [
-      { title: "Overview", url: "/", icon: LayoutDashboard },
+      { title: "Overview", url: "/dashboard", icon: LayoutDashboard },
       {
         title: "Brands",
         url: "/brands",

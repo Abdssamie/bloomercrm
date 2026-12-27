@@ -29,7 +29,7 @@ export default function AuthErrorPage() {
             <Link href="/sign-in">Try again</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/">Back to overview</Link>
+            <Link href="/">Back to home</Link>
           </Button>
         </CardFooter>
       </Card>

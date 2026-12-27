@@ -1,13 +1,5 @@
-import { OverviewView } from "@/components/dashboard/overview-view";
-import { BaseLayout } from "@/components/layouts/base-layout";
+import { LandingPage } from "@/components/landing/landing-page";
 
 export default function HomePage() {
-  return (
-    <BaseLayout
-      title="Overview"
-      description="Influencer agency revenue operations workspace"
-    >
-      <OverviewView />
-    </BaseLayout>
-  );
+  return <LandingPage />;
 }

@@ -344,7 +344,7 @@ export function OverviewView() {
   const [creatingDemo, setCreatingDemo] = useState(false);
 
   if (!isLoading && !isAuthenticated) {
-    return <WorkspaceAuthGate returnTo="/" />;
+    return <WorkspaceAuthGate returnTo="/dashboard" />;
   }
 
   if (isLoading || !activeWorkspaceId || summary === undefined) {
