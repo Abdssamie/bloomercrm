@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   createContext,
@@ -122,6 +123,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setActiveWorkspaceId,
     };
   }, [entries, storedId, isAuthLoading, isAuthenticated, setActiveWorkspaceId]);
+
+  const activeWorkspaceId = value.activeWorkspaceId;
+
+  useEffect(() => {
+    Sentry.setTag("workspaceId", activeWorkspaceId ?? undefined);
+  }, [activeWorkspaceId]);
 
   return (
     <WorkspaceContext.Provider value={value}>

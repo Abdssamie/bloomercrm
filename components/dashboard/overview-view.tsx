@@ -1,12 +1,15 @@
 "use client";
 
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   AlertCircle,
   ArrowUpRight,
   Building2,
   CheckSquare,
+  Compass,
+  Database,
   FileWarning,
+  FlaskConical,
   Handshake,
   Megaphone,
   TrendingUp,
@@ -14,6 +17,8 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
 import {
   Bar,
   BarChart,
@@ -45,6 +50,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useProductTour } from "@/components/onboarding/product-tour";
 import { useWorkspace } from "@/components/workspace-context";
 import { api } from "@/convex/_generated/api";
 import {
@@ -52,6 +58,7 @@ import {
   formatEnumLabel,
   formatMoney,
   formatNumber,
+  getErrorMessage,
 } from "@/lib/format";
 
 const CHART_COLORS = [
@@ -127,16 +134,16 @@ function DonutDistributionCard({
         <CardTitle className="text-base">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col justify-center">
+      <CardContent className="@container/donut flex flex-1 flex-col justify-center">
         {total === 0 ? (
           <div className="text-muted-foreground flex h-[220px] items-center justify-center rounded-md border border-dashed text-sm">
             {emptyMessage}
           </div>
         ) : (
-          <div className="grid items-center gap-4 sm:grid-cols-[1fr_160px]">
+          <div className="grid items-center gap-4 @sm/donut:grid-cols-[minmax(0,1fr)_160px]">
             <ChartContainer
               config={config}
-              className="mx-auto aspect-square max-h-[220px] w-full"
+              className="mx-auto aspect-square h-[196px] w-full max-w-[196px] min-w-0"
             >
               <PieChart>
                 <ChartTooltip
@@ -147,8 +154,8 @@ function DonutDistributionCard({
                   data={data}
                   dataKey="count"
                   nameKey="key"
-                  innerRadius={56}
-                  outerRadius={84}
+                  innerRadius="58%"
+                  outerRadius="88%"
                   strokeWidth={2}
                 >
                   {data.map((item) => (
@@ -294,7 +301,7 @@ function OverviewSkeleton() {
           </Card>
         ))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 @lg/main:grid-cols-3 @4xl/main:grid-cols-5">
         {Array.from({ length: 5 }).map((_, index) => (
           <Skeleton key={index} className="h-16 w-full rounded-lg" />
         ))}
@@ -310,11 +317,22 @@ function OverviewSkeleton() {
 
 export function OverviewView() {
   const { isAuthenticated } = useConvexAuth();
-  const { activeWorkspaceId, isLoading } = useWorkspace();
+  const {
+    activeWorkspace,
+    activeWorkspaceId,
+    role,
+    isLoading,
+    setActiveWorkspaceId,
+  } = useWorkspace();
+  const { startTour } = useProductTour();
   const summary = useQuery(
     api.dashboard.getSummary,
     activeWorkspaceId ? { workspaceId: activeWorkspaceId } : "skip",
   );
+  const createDemoWorkspace = useMutation(api.demoSandbox.createDemoWorkspace);
+  const seedCurrentWorkspace = useMutation(api.demoSandbox.seedCurrentWorkspace);
+  const [seeding, setSeeding] = useState(false);
+  const [creatingDemo, setCreatingDemo] = useState(false);
 
   if (!isLoading && !isAuthenticated) {
     return <WorkspaceAuthGate returnTo="/" />;
@@ -326,6 +344,56 @@ export function OverviewView() {
 
   const { kpis, distributions, currencyCode, recentDeals, upcomingTasks } =
     summary;
+
+  const isWorkspaceEmpty =
+    kpis.totalBrands === 0 &&
+    kpis.totalCreators === 0 &&
+    kpis.activeCampaigns === 0 &&
+    kpis.totalDeals === 0 &&
+    kpis.openTasks === 0;
+  const canSeedCurrent = role === "owner" || role === "admin";
+
+  const handleLoadSampleData = async () => {
+    setSeeding(true);
+    try {
+      const result = await seedCurrentWorkspace({
+        workspaceId: activeWorkspaceId,
+      });
+      toast.success("Sample agency data loaded", {
+        action: {
+          label: "Open shortlist portal",
+          onClick: () => {
+            window.open(result.portalPath, "_blank", "noopener,noreferrer");
+          },
+        },
+      });
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not load sample data"));
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const handleLaunchDemoSandbox = async () => {
+    setCreatingDemo(true);
+    try {
+      const result = await createDemoWorkspace({});
+      setActiveWorkspaceId(result.workspaceId);
+      toast.success("Demo sandbox ready", {
+        description: "Switched to Bloomshine Demo Agency with sample records.",
+        action: {
+          label: "Open shortlist portal",
+          onClick: () => {
+            window.open(result.portalPath, "_blank", "noopener,noreferrer");
+          },
+        },
+      });
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not launch demo sandbox"));
+    } finally {
+      setCreatingDemo(false);
+    }
+  };
 
   const secondaryStats = [
     {
@@ -363,7 +431,80 @@ export function OverviewView() {
 
   return (
     <div className="@container/main space-y-6 px-4 pb-8 lg:px-6">
-      <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid gap-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs sm:grid-cols-2 xl:grid-cols-4">
+      {isWorkspaceEmpty ? (
+        <Card data-tour="demo-banner" className="border-primary/20 bg-primary/5">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <FlaskConical
+                className="text-primary size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <CardTitle className="text-base">Quick Start</CardTitle>
+              <Badge variant="outline" className="text-[11px]">
+                Empty workspace
+              </Badge>
+            </div>
+            <CardDescription>
+              Explore the full pipeline, live shortlist portal, and email
+              templates with sample fictional records, or take a guided tour.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="flex flex-wrap gap-2">
+            {canSeedCurrent ? (
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                disabled={seeding || creatingDemo}
+                onClick={() => void handleLoadSampleData()}
+              >
+                <Database className="size-4" aria-hidden="true" />
+                {seeding ? "Loading sample data..." : "Load sample data"}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant={canSeedCurrent ? "outline" : "default"}
+              size="sm"
+              disabled={creatingDemo || seeding}
+              onClick={() => void handleLaunchDemoSandbox()}
+            >
+              <FlaskConical className="size-4" aria-hidden="true" />
+              {creatingDemo ? "Launching sandbox..." : "Launch demo sandbox"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={startTour}
+            >
+              <Compass className="size-4" aria-hidden="true" />
+              Start product tour
+            </Button>
+          </CardFooter>
+        </Card>
+      ) : activeWorkspace?.isDemo ? (
+        <div
+          data-tour="demo-banner"
+          className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Badge variant="secondary">Demo</Badge>
+            <span className="text-muted-foreground truncate">
+              You are viewing a sandbox workspace populated with sample agency
+              data.
+            </span>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/settings?tab=workspace">Manage or reset</Link>
+          </Button>
+        </div>
+      ) : null}
+
+      <div
+        data-tour="overview-kpis"
+        className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs @lg/main:grid-cols-2 @4xl/main:grid-cols-4"
+      >
         <Card className="@container/card">
           <CardHeader>
             <CardDescription>Pipeline Value</CardDescription>
@@ -440,7 +581,7 @@ export function OverviewView() {
         </Card>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 @lg/main:grid-cols-3 @4xl/main:grid-cols-5">
         {secondaryStats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -473,7 +614,7 @@ export function OverviewView() {
         })}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2">
         <DonutDistributionCard
           title="Deal Workflow"
           description="Deals grouped by execution stage"
@@ -502,7 +643,7 @@ export function OverviewView() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div className="space-y-1">

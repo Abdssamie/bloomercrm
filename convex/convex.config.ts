@@ -19,9 +19,7 @@ const app = defineApp({
     GOOGLE_GENERATIVE_AI_API_KEY: v.string(),
     SUPERMEMORY_API_KEY: v.optional(v.string()),
     TREG_TOKEN: v.optional(v.string()),
-    AI_API_KEY: v.optional(v.string()),
-    AI_BASE_URL: v.optional(v.string()),
-    AI_MODEL: v.optional(v.string()),
+    SENTRY_DSN: v.optional(v.string()),
   },
 });
 

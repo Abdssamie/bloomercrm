@@ -1,26 +1,26 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Merriweather, Poppins } from "next/font/google";
+import { DM_Sans, IBM_Plex_Mono, Lora } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const poppins = Poppins({
+const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-poppins",
+  variable: "--font-dm-sans",
 });
 
-const merriweather = Merriweather({
+const lora = Lora({
   subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-merriweather",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-lora",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ibm-plex-mono",
 });
 
 export const metadata: Metadata = {
@@ -38,7 +38,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${poppins.variable} ${merriweather.variable} ${jetbrainsMono.variable}`}
+      className={`${dmSans.variable} ${lora.variable} ${ibmPlexMono.variable}`}
     >
       <body className="antialiased">
         <ThemeProvider

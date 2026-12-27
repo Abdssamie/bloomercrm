@@ -129,7 +129,7 @@ const SEARCH_ITEMS: SearchItem[] = [
   },
   {
     title: "Connected Inboxes",
-    url: "/templates?tab=inboxes",
+    url: "/settings?tab=inboxes",
     group: "System",
     icon: Inbox,
   },
@@ -344,11 +344,11 @@ export function SearchTrigger({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="border-input bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring relative inline-flex h-8 w-full items-center justify-start gap-2 rounded-md border px-3 py-1 text-sm font-medium whitespace-nowrap shadow-xs transition-colors focus-visible:ring-1 focus-visible:outline-none sm:pr-12 md:w-44 lg:w-64"
+      className="border-input bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring relative inline-flex h-8 w-full min-w-0 items-center justify-start gap-2 overflow-hidden rounded-md border px-2.5 py-1 text-sm font-medium whitespace-nowrap shadow-xs transition-colors focus-visible:ring-1 focus-visible:outline-none @md/header:pr-12"
     >
-      <Search className="size-3.5" />
-      <span>Search...</span>
-      <kbd className="bg-muted pointer-events-none absolute top-1.5 right-1.5 hidden h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px] font-medium select-none sm:flex">
+      <Search className="size-3.5 shrink-0" />
+      <span className="truncate">Search...</span>
+      <kbd className="bg-muted pointer-events-none absolute top-1.5 right-1.5 hidden h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px] font-medium select-none @md/header:flex">
         <span>⌘</span>K
       </kbd>
     </button>

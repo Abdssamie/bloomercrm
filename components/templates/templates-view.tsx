@@ -4,17 +4,16 @@ import { useConvexAuth } from "convex/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { WorkspaceAuthGate } from "@/components/crm/empty-state";
 import { AiDraftsTab } from "@/components/templates/ai-drafts-tab";
-import { ConnectedInboxesTab } from "@/components/templates/connected-inboxes-tab";
 import { EmailTemplatesTab } from "@/components/templates/email-templates-tab";
 import { PdfTemplatesTab } from "@/components/templates/pdf-templates-tab";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWorkspace } from "@/components/workspace-context";
 
-type TemplatesTab = "email" | "drafts" | "documents" | "inboxes";
+type TemplatesTab = "email" | "drafts" | "documents";
 
 function parseTemplatesTab(value: string | null): TemplatesTab {
-  if (value === "drafts" || value === "documents" || value === "inboxes") {
+  if (value === "drafts" || value === "documents") {
     return value;
   }
   return "email";
@@ -48,7 +47,7 @@ export function TemplatesView() {
     return (
       <WorkspaceAuthGate
         returnTo={`/templates?tab=${activeTab}`}
-        description="Sign in with WorkOS AuthKit to manage email templates, document templates, and connected inboxes."
+        description="Sign in to manage email templates and document templates."
       />
     );
   }
@@ -73,7 +72,6 @@ export function TemplatesView() {
           <TabsTrigger value="email">Email templates</TabsTrigger>
           <TabsTrigger value="drafts">Drafts</TabsTrigger>
           <TabsTrigger value="documents">Document templates</TabsTrigger>
-          <TabsTrigger value="inboxes">Connected inboxes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="email">
@@ -86,10 +84,6 @@ export function TemplatesView() {
 
         <TabsContent value="documents">
           <PdfTemplatesTab workspaceId={activeWorkspaceId} />
-        </TabsContent>
-
-        <TabsContent value="inboxes">
-          <ConnectedInboxesTab />
         </TabsContent>
       </Tabs>
     </div>

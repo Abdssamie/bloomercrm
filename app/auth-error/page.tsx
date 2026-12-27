@@ -21,8 +21,8 @@ export default function AuthErrorPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="text-muted-foreground text-sm">
-          If this keeps happening, verify that your WorkOS redirect URI and
-          cookie password match your deployment settings.
+          If this keeps happening, contact your workspace administrator or try
+          signing in again in a fresh browser window.
         </CardContent>
         <CardFooter className="flex gap-2">
           <Button asChild>

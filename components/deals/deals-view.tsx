@@ -75,6 +75,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -223,12 +224,23 @@ function DealFormSheetContent({
     deal?.creatorId ?? creators[0]?._id ?? "",
   );
   const [name, setName] = useState<string>(deal?.name ?? "");
+  const [hasCustomName, setHasCustomName] = useState<boolean>(isEditing);
   const [brandPrice, setBrandPrice] = useState<string>(
     deal?.brandPrice !== undefined ? String(deal.brandPrice) : "",
   );
-  const [creatorPayout, setCreatorPayout] = useState<string>(
-    deal?.creatorPayout !== undefined ? String(deal.creatorPayout) : "",
-  );
+  const [creatorPayout, setCreatorPayout] = useState<string>(() => {
+    if (deal?.creatorPayout !== undefined) {
+      return String(deal.creatorPayout);
+    }
+    const defaultCreator = creators[0];
+    return defaultCreator?.typicalPayout !== undefined
+      ? String(defaultCreator.typicalPayout)
+      : "";
+  });
+  const [hasCustomPayout, setHasCustomPayout] = useState<boolean>(isEditing);
+  const [activeTab, setActiveTab] = useState<
+    "essentials" | "terms" | "invoicing"
+  >("essentials");
   const [workflowStatus, setWorkflowStatus] = useState<DealWorkflowStatus>(
     deal?.workflowStatus ?? "drafting",
   );
@@ -267,7 +279,13 @@ function DealFormSheetContent({
   const [uploadingInvoice, setUploadingInvoice] = useState(false);
 
   const selectedCampaign = campaigns.find((item) => item._id === campaignId);
+  const selectedCreator = creators.find((item) => item._id === creatorId);
   const currencyCode = selectedCampaign?.currencyCode ?? fallbackCurrency;
+  const suggestedName =
+    selectedCampaign && selectedCreator
+      ? `${selectedCampaign.title} × ${selectedCreator.displayName}`
+      : "";
+  const effectiveName = isEditing || hasCustomName ? name : suggestedName;
 
   const parsedBrandPrice = parseOptionalNumber(brandPrice);
   const parsedCreatorPayout = parseOptionalNumber(creatorPayout);
@@ -275,22 +293,31 @@ function DealFormSheetContent({
     parsedBrandPrice !== undefined || parsedCreatorPayout !== undefined
       ? (parsedBrandPrice ?? 0) - (parsedCreatorPayout ?? 0)
       : undefined;
+  const estimatedMarginPercent =
+    parsedBrandPrice !== undefined &&
+    parsedBrandPrice > 0 &&
+    estimatedMargin !== undefined
+      ? (estimatedMargin / parsedBrandPrice) * 100
+      : undefined;
 
   const canCreate = isEditing || (Boolean(campaignId) && Boolean(creatorId));
   const safeInvoiceUrl = safeExternalUrl(dealDetail?.invoiceUrl ?? undefined);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedName = name.trim();
+    const trimmedName = effectiveName.trim();
     if (!trimmedName) {
+      setActiveTab("essentials");
       toast.error("Deal name is required.");
       return;
     }
     if (!isEditing && !campaignId) {
+      setActiveTab("essentials");
       toast.error("Select a campaign before creating a deal.");
       return;
     }
     if (!isEditing && !creatorId) {
+      setActiveTab("essentials");
       toast.error("Select a creator before creating a deal.");
       return;
     }
@@ -411,387 +438,452 @@ function DealFormSheetContent({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader className="border-b">
+    <form
+      onSubmit={handleSubmit}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <SheetHeader className="border-b px-4 py-4">
         <SheetTitle>{isEditing ? "Edit deal" : "New deal"}</SheetTitle>
         <SheetDescription>
           {isEditing
-            ? "Update pricing, workflow, invoicing, terms, or upload an invoice file."
-            : "Link a campaign and creator, set commercial terms, and track invoicing."}
+            ? "Update pricing, workflow, terms, or invoice attachments."
+            : "Link a campaign and creator, review live margin, and add terms or invoicing."}
         </SheetDescription>
       </SheetHeader>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-campaign">Campaign *</Label>
-            {campaigns.length === 0 && !isEditing ? (
-              <p className="text-muted-foreground rounded-md border border-dashed p-2.5 text-xs">
-                No campaigns yet.{" "}
-                <Link
-                  href="/campaigns"
-                  className="text-foreground underline underline-offset-4"
-                >
-                  Create a campaign
-                </Link>{" "}
-                first.
-              </p>
-            ) : (
-              <Select
-                value={campaignId}
-                onValueChange={setCampaignId}
-                disabled={isEditing}
-              >
-                <SelectTrigger id="deal-campaign" className="w-full">
-                  <SelectValue placeholder="Select campaign" />
-                </SelectTrigger>
-                <SelectContent>
-                  {campaigns.map((campaign) => {
-                    const brand = brandsById.get(campaign.brandId);
-                    return (
-                      <SelectItem key={campaign._id} value={campaign._id}>
-                        {brand ? `${campaign.title} (${brand.name})` : campaign.title}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-creator">Creator *</Label>
-            {creators.length === 0 && !isEditing ? (
-              <p className="text-muted-foreground rounded-md border border-dashed p-2.5 text-xs">
-                No creators yet.{" "}
-                <Link
-                  href="/creators"
-                  className="text-foreground underline underline-offset-4"
-                >
-                  Add a creator
-                </Link>{" "}
-                first.
-              </p>
-            ) : (
-              <Select
-                value={creatorId}
-                onValueChange={(nextId) => {
-                  setCreatorId(nextId);
-                  if (!isEditing && !creatorPayout.trim()) {
-                    const chosen = creators.find((item) => item._id === nextId);
-                    if (chosen?.typicalPayout !== undefined) {
-                      setCreatorPayout(String(chosen.typicalPayout));
-                    }
-                  }
-                }}
-                disabled={isEditing}
-              >
-                <SelectTrigger id="deal-creator" className="w-full">
-                  <SelectValue placeholder="Select creator" />
-                </SelectTrigger>
-                <SelectContent>
-                  {creators.map((creator) => (
-                    <SelectItem key={creator._id} value={creator._id}>
-                      {creator.displayName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) =>
+          setActiveTab(value as "essentials" | "terms" | "invoicing")
+        }
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="border-b px-4 py-2.5">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="essentials">Essentials</TabsTrigger>
+            <TabsTrigger value="terms">Terms</TabsTrigger>
+            <TabsTrigger value="invoicing">Invoicing</TabsTrigger>
+          </TabsList>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="deal-name">Deal name *</Label>
-          <Input
-            id="deal-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Autumn Launch Reel Package"
-            required
-          />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-brand-price">
-              Brand price ({currencyCode})
-            </Label>
-            <Input
-              id="deal-brand-price"
-              type="number"
-              step="0.01"
-              min="0"
-              value={brandPrice}
-              onChange={(event) => setBrandPrice(event.target.value)}
-              placeholder="0.00"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-creator-payout">
-              Creator payout ({currencyCode})
-            </Label>
-            <Input
-              id="deal-creator-payout"
-              type="number"
-              step="0.01"
-              min="0"
-              value={creatorPayout}
-              onChange={(event) => setCreatorPayout(event.target.value)}
-              placeholder="0.00"
-            />
-          </div>
-        </div>
-
-        <div className="bg-muted/50 flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-          <div>
-            <p className="font-medium">Estimated agency margin</p>
-            <p className="text-muted-foreground text-xs">
-              Calculated automatically from brand price and creator payout.
-            </p>
-          </div>
-          <span className="font-mono font-semibold tabular-nums">
-            {formatMoney(estimatedMargin, currencyCode)}
-          </span>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-workflow-status">Workflow status</Label>
-            <Select
-              value={workflowStatus}
-              onValueChange={(value) =>
-                setWorkflowStatus(value as DealWorkflowStatus)
-              }
-            >
-              <SelectTrigger id="deal-workflow-status" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DEAL_WORKFLOW_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {formatEnumLabel(status)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-shortlist-status">Shortlist status</Label>
-            <Select
-              value={shortlistStatus}
-              onValueChange={(value) =>
-                setShortlistStatus(value as ShortlistStatus)
-              }
-            >
-              <SelectTrigger id="deal-shortlist-status" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SHORTLIST_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {formatEnumLabel(status)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-3 border-t pt-4">
-          <h3 className="text-sm font-medium">Invoicing</h3>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="deal-invoice-number">Invoice number</Label>
-              <Input
-                id="deal-invoice-number"
-                value={invoiceNumber}
-                onChange={(event) => setInvoiceNumber(event.target.value)}
-                placeholder="INV-2026-001"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="deal-invoice-status">Invoice status</Label>
-              <Select
-                value={invoiceStatus}
-                onValueChange={(value) =>
-                  setInvoiceStatus(value as InvoiceStatus)
-                }
-              >
-                <SelectTrigger id="deal-invoice-status" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {INVOICE_STATUSES.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {formatEnumLabel(status)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="deal-invoice-due-date">Invoice due date</Label>
-              <Input
-                id="deal-invoice-due-date"
-                type="date"
-                value={invoiceDueDate}
-                onChange={(event) => setInvoiceDueDate(event.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="deal-invoice-paid-at">Invoice paid date</Label>
-              <Input
-                id="deal-invoice-paid-at"
-                type="date"
-                value={invoicePaidAt}
-                onChange={(event) => setInvoicePaidAt(event.target.value)}
-                disabled={!isEditing}
-              />
-              {!isEditing ? (
-                <p className="text-muted-foreground text-xs">
-                  Recorded when editing or marking an invoice paid.
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          {deal ? (
-            <div className="bg-muted/40 space-y-2 rounded-md border p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium">Invoice file</p>
-                  <p className="text-muted-foreground text-xs">
-                    Uploading promotes not needed or draft invoices to generated.
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          <TabsContent value="essentials" className="mt-0 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-campaign">Campaign *</Label>
+                {campaigns.length === 0 && !isEditing ? (
+                  <p className="text-muted-foreground rounded-md border border-dashed p-2.5 text-xs">
+                    No campaigns yet.{" "}
+                    <Link
+                      href="/campaigns"
+                      className="text-foreground underline underline-offset-4"
+                    >
+                      Create a campaign
+                    </Link>{" "}
+                    first.
                   </p>
-                </div>
-                <Label
-                  htmlFor="deal-invoice-upload"
-                  className="inline-flex cursor-pointer items-center"
-                >
+                ) : (
+                  <Select
+                    value={campaignId}
+                    onValueChange={setCampaignId}
+                    disabled={isEditing}
+                  >
+                    <SelectTrigger id="deal-campaign" className="w-full">
+                      <SelectValue placeholder="Select campaign" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {campaigns.map((campaign) => {
+                        const brand = brandsById.get(campaign.brandId);
+                        return (
+                          <SelectItem key={campaign._id} value={campaign._id}>
+                            {brand
+                              ? `${campaign.title} (${brand.name})`
+                              : campaign.title}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-creator">Creator *</Label>
+                {creators.length === 0 && !isEditing ? (
+                  <p className="text-muted-foreground rounded-md border border-dashed p-2.5 text-xs">
+                    No creators yet.{" "}
+                    <Link
+                      href="/creators"
+                      className="text-foreground underline underline-offset-4"
+                    >
+                      Add a creator
+                    </Link>{" "}
+                    first.
+                  </p>
+                ) : (
+                  <Select
+                    value={creatorId}
+                    onValueChange={(nextId) => {
+                      setCreatorId(nextId);
+                      if (!isEditing && (!hasCustomPayout || !creatorPayout.trim())) {
+                        const chosen = creators.find(
+                          (item) => item._id === nextId,
+                        );
+                        setCreatorPayout(
+                          chosen?.typicalPayout !== undefined
+                            ? String(chosen.typicalPayout)
+                            : "",
+                        );
+                      }
+                    }}
+                    disabled={isEditing}
+                  >
+                    <SelectTrigger id="deal-creator" className="w-full">
+                      <SelectValue placeholder="Select creator" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {creators.map((creator) => (
+                        <SelectItem key={creator._id} value={creator._id}>
+                          {creator.displayName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="deal-name">Deal name *</Label>
+                {!isEditing && hasCustomName && suggestedName ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    asChild
-                    disabled={uploadingInvoice}
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => {
+                      setHasCustomName(false);
+                      setName("");
+                    }}
                   >
-                    <span>
-                      {uploadingInvoice ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : (
-                        <Upload className="size-4" />
-                      )}
-                      {uploadingInvoice ? "Uploading..." : "Upload invoice"}
-                    </span>
+                    Use suggested
                   </Button>
+                ) : null}
+              </div>
+              <Input
+                id="deal-name"
+                value={effectiveName}
+                onChange={(event) => {
+                  setHasCustomName(true);
+                  setName(event.target.value);
+                }}
+                placeholder={
+                  suggestedName || "e.g. Autumn Launch Reel Package"
+                }
+                required
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-brand-price">
+                  Brand price ({currencyCode})
                 </Label>
-                <input
-                  id="deal-invoice-upload"
-                  type="file"
-                  className="sr-only"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.html,application/pdf,image/*,text/html"
-                  onChange={handleInvoiceUpload}
-                  disabled={uploadingInvoice}
+                <Input
+                  id="deal-brand-price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={brandPrice}
+                  onChange={(event) => setBrandPrice(event.target.value)}
+                  placeholder="0.00"
                 />
               </div>
-              {safeInvoiceUrl ? (
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <a
-                    href={safeInvoiceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary inline-flex items-center gap-1 hover:underline"
-                  >
-                    <ExternalLink className="size-3.5" />
-                    View uploaded invoice
-                  </a>
-                  {dealDetail?.deal.invoiceGeneratedAt ? (
-                    <span className="text-muted-foreground">
-                      Uploaded {formatDate(dealDetail.deal.invoiceGeneratedAt)}
-                    </span>
-                  ) : null}
-                </div>
-              ) : (
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-creator-payout">
+                  Creator payout ({currencyCode})
+                </Label>
+                <Input
+                  id="deal-creator-payout"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={creatorPayout}
+                  onChange={(event) => {
+                    setHasCustomPayout(true);
+                    setCreatorPayout(event.target.value);
+                  }}
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+
+            <div className="bg-muted/50 flex items-center justify-between rounded-md border px-3 py-2.5 text-sm">
+              <div>
+                <p className="font-medium">Estimated agency margin</p>
                 <p className="text-muted-foreground text-xs">
-                  No invoice file attached yet.
+                  Calculated automatically from brand price and creator payout.
                 </p>
-              )}
+              </div>
+              <div className="text-right font-mono tabular-nums">
+                <span className="font-semibold">
+                  {formatMoney(estimatedMargin, currencyCode)}
+                </span>
+                {estimatedMarginPercent !== undefined ? (
+                  <span
+                    className={
+                      estimatedMarginPercent < 0
+                        ? "text-destructive ml-1.5 text-xs font-medium"
+                        : "text-muted-foreground ml-1.5 text-xs"
+                    }
+                  >
+                    ({estimatedMarginPercent.toFixed(1)}%)
+                  </span>
+                ) : null}
+              </div>
             </div>
-          ) : null}
-        </div>
 
-        <div className="space-y-3 border-t pt-4">
-          <h3 className="text-sm font-medium">Commercial Terms</h3>
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-deliverables">Deliverables summary</Label>
-            <Textarea
-              id="deal-deliverables"
-              rows={2}
-              value={deliverablesSummary}
-              onChange={(event) => setDeliverablesSummary(event.target.value)}
-              placeholder="e.g. 1x Reel (60s), 3x Stories with link sticker"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-timelines">Timelines</Label>
-            <Textarea
-              id="deal-timelines"
-              rows={2}
-              value={timelines}
-              onChange={(event) => setTimelines(event.target.value)}
-              placeholder="Draft due, approval window, live date"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-payment-terms">Payment terms</Label>
-            <Input
-              id="deal-payment-terms"
-              value={paymentTerms}
-              onChange={(event) => setPaymentTerms(event.target.value)}
-              placeholder="e.g. Net 30 after live post"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="deal-usage-rights">Usage rights</Label>
-            <Textarea
-              id="deal-usage-rights"
-              rows={2}
-              value={usageRights}
-              onChange={(event) => setUsageRights(event.target.value)}
-              placeholder="Whitelisting duration, paid social channels, regions"
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-workflow-status">Workflow status</Label>
+                <Select
+                  value={workflowStatus}
+                  onValueChange={(value) =>
+                    setWorkflowStatus(value as DealWorkflowStatus)
+                  }
+                >
+                  <SelectTrigger id="deal-workflow-status" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEAL_WORKFLOW_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {formatEnumLabel(status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-shortlist-status">Shortlist status</Label>
+                <Select
+                  value={shortlistStatus}
+                  onValueChange={(value) =>
+                    setShortlistStatus(value as ShortlistStatus)
+                  }
+                >
+                  <SelectTrigger id="deal-shortlist-status" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SHORTLIST_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {formatEnumLabel(status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="terms" className="mt-0 space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="deal-exclusivity">Exclusivity</Label>
+              <Label htmlFor="deal-deliverables">Deliverables summary</Label>
               <Textarea
-                id="deal-exclusivity"
+                id="deal-deliverables"
                 rows={2}
-                value={exclusivity}
-                onChange={(event) => setExclusivity(event.target.value)}
-                placeholder="Category exclusivity window"
+                value={deliverablesSummary}
+                onChange={(event) => setDeliverablesSummary(event.target.value)}
+                placeholder="e.g. 1x Reel (60s), 3x Stories with link sticker"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="deal-revision-policy">Revision policy</Label>
+              <Label htmlFor="deal-timelines">Timelines</Label>
               <Textarea
-                id="deal-revision-policy"
+                id="deal-timelines"
                 rows={2}
-                value={revisionPolicy}
-                onChange={(event) => setRevisionPolicy(event.target.value)}
-                placeholder="Included rounds of revisions"
+                value={timelines}
+                onChange={(event) => setTimelines(event.target.value)}
+                placeholder="Draft due, approval window, live date"
               />
             </div>
-          </div>
-        </div>
-      </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="deal-payment-terms">Payment terms</Label>
+              <Input
+                id="deal-payment-terms"
+                value={paymentTerms}
+                onChange={(event) => setPaymentTerms(event.target.value)}
+                placeholder="e.g. Net 30 after live post"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="deal-usage-rights">Usage rights</Label>
+              <Textarea
+                id="deal-usage-rights"
+                rows={2}
+                value={usageRights}
+                onChange={(event) => setUsageRights(event.target.value)}
+                placeholder="Whitelisting duration, paid social channels, regions"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-exclusivity">Exclusivity</Label>
+                <Textarea
+                  id="deal-exclusivity"
+                  rows={2}
+                  value={exclusivity}
+                  onChange={(event) => setExclusivity(event.target.value)}
+                  placeholder="Category exclusivity window"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-revision-policy">Revision policy</Label>
+                <Textarea
+                  id="deal-revision-policy"
+                  rows={2}
+                  value={revisionPolicy}
+                  onChange={(event) => setRevisionPolicy(event.target.value)}
+                  placeholder="Included rounds of revisions"
+                />
+              </div>
+            </div>
+          </TabsContent>
 
-      <SheetFooter className="flex-row justify-end gap-2 border-t">
+          <TabsContent value="invoicing" className="mt-0 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-invoice-number">Invoice number</Label>
+                <Input
+                  id="deal-invoice-number"
+                  value={invoiceNumber}
+                  onChange={(event) => setInvoiceNumber(event.target.value)}
+                  placeholder="INV-2026-001"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-invoice-status">Invoice status</Label>
+                <Select
+                  value={invoiceStatus}
+                  onValueChange={(value) =>
+                    setInvoiceStatus(value as InvoiceStatus)
+                  }
+                >
+                  <SelectTrigger id="deal-invoice-status" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INVOICE_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {formatEnumLabel(status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-invoice-due-date">Invoice due date</Label>
+                <Input
+                  id="deal-invoice-due-date"
+                  type="date"
+                  value={invoiceDueDate}
+                  onChange={(event) => setInvoiceDueDate(event.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="deal-invoice-paid-at">
+                  Invoice paid date
+                </Label>
+                <Input
+                  id="deal-invoice-paid-at"
+                  type="date"
+                  value={invoicePaidAt}
+                  onChange={(event) => setInvoicePaidAt(event.target.value)}
+                  disabled={!isEditing}
+                />
+                {!isEditing ? (
+                  <p className="text-muted-foreground text-xs">
+                    Recorded when editing or marking an invoice paid.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            {deal ? (
+              <div className="bg-muted/40 space-y-2 rounded-md border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">Invoice file</p>
+                    <p className="text-muted-foreground text-xs">
+                      Uploading promotes not needed or draft invoices to
+                      generated.
+                    </p>
+                  </div>
+                  <Label
+                    htmlFor="deal-invoice-upload"
+                    className="inline-flex cursor-pointer items-center"
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      asChild
+                      disabled={uploadingInvoice}
+                    >
+                      <span>
+                        {uploadingInvoice ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <Upload className="size-4" />
+                        )}
+                        {uploadingInvoice ? "Uploading..." : "Upload invoice"}
+                      </span>
+                    </Button>
+                  </Label>
+                  <input
+                    id="deal-invoice-upload"
+                    type="file"
+                    className="sr-only"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.html,application/pdf,image/*,text/html"
+                    onChange={handleInvoiceUpload}
+                    disabled={uploadingInvoice}
+                  />
+                </div>
+                {safeInvoiceUrl ? (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <a
+                      href={safeInvoiceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary inline-flex items-center gap-1 hover:underline"
+                    >
+                      <ExternalLink className="size-3.5" />
+                      View uploaded invoice
+                    </a>
+                    {dealDetail?.deal.invoiceGeneratedAt ? (
+                      <span className="text-muted-foreground">
+                        Uploaded {formatDate(dealDetail.deal.invoiceGeneratedAt)}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    No invoice file attached yet.
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </TabsContent>
+        </div>
+      </Tabs>
+
+      <SheetFooter className="flex-row justify-end gap-2 border-t px-4 py-3">
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
@@ -1133,7 +1225,7 @@ export function DealsView() {
     return (
       <WorkspaceAuthGate
         returnTo="/deals"
-        description="Sign in with WorkOS AuthKit to manage deals, margins, and invoices."
+        description="Sign in to manage deals, margins, and invoices."
       />
     );
   }

@@ -7,6 +7,7 @@ import {
   useQuery,
 } from "convex/react";
 import {
+  Copy,
   ExternalLink,
   Globe,
   MailPlus,
@@ -56,6 +57,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -173,6 +175,9 @@ function CreatorFormSheetContent({
     initialCreatorValues(creator),
   );
   const [submitting, setSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState<"basics" | "metrics" | "legal">(
+    "basics",
+  );
 
   const updateField = <K extends keyof CreatorFormValues>(
     field: K,
@@ -194,6 +199,7 @@ function CreatorFormSheetContent({
     event.preventDefault();
     const trimmedName = form.displayName.trim();
     if (!trimmedName) {
+      setActiveTab("basics");
       toast.error("Creator display name is required.");
       return;
     }
@@ -297,9 +303,9 @@ function CreatorFormSheetContent({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <SheetHeader>
+      <SheetHeader className="border-b px-4 py-4">
         <SheetTitle>{creator ? "Edit creator" : "New creator"}</SheetTitle>
         <SheetDescription>
           {creator
@@ -308,280 +314,314 @@ function CreatorFormSheetContent({
         </SheetDescription>
       </SheetHeader>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-display-name">Display name *</Label>
-            <Input
-              id="creator-display-name"
-              required
-              value={form.displayName}
-              onChange={(event) =>
-                updateField("displayName", event.target.value)
-              }
-              placeholder="@creator"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-legal-name">Legal name</Label>
-            <Input
-              id="creator-legal-name"
-              value={form.legalName}
-              onChange={(event) => updateField("legalName", event.target.value)}
-            />
-          </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) =>
+          setActiveTab(value as "basics" | "metrics" | "legal")
+        }
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="border-b px-4 py-2.5">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="basics">Basics</TabsTrigger>
+            <TabsTrigger value="metrics">Metrics &amp; Media</TabsTrigger>
+            <TabsTrigger value="legal">Legal &amp; Shipping</TabsTrigger>
+          </TabsList>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-platform">Platform</Label>
-            <Select
-              value={form.platform}
-              onValueChange={(value) =>
-                updateField("platform", value as CreatorPlatform)
-              }
-            >
-              <SelectTrigger id="creator-platform">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CREATOR_PLATFORMS.map((platform) => (
-                  <SelectItem key={platform} value={platform}>
-                    {formatEnumLabel(platform)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-status">Status</Label>
-            <Select
-              value={form.status}
-              onValueChange={(value) =>
-                updateField("status", value as CreatorStatus)
-              }
-            >
-              <SelectTrigger id="creator-status">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CREATOR_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {formatEnumLabel(status)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          <TabsContent value="basics" className="mt-0 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="creator-display-name">Display name *</Label>
+              <Input
+                id="creator-display-name"
+                required
+                value={form.displayName}
+                onChange={(event) =>
+                  updateField("displayName", event.target.value)
+                }
+                placeholder="@creator"
+              />
+            </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-email">Contact email</Label>
-            <Input
-              id="creator-email"
-              type="email"
-              value={form.contactEmail}
-              onChange={(event) =>
-                updateField("contactEmail", event.target.value)
-              }
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-country">Country</Label>
-            <Input
-              id="creator-country"
-              value={form.country}
-              onChange={(event) => updateField("country", event.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-profile-url">Profile URL</Label>
-            <Input
-              id="creator-profile-url"
-              value={form.profileUrl}
-              onChange={(event) =>
-                updateField("profileUrl", event.target.value)
-              }
-              placeholder="https://instagram.com/handle"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="creator-media-kit">Media kit URL</Label>
-            <Input
-              id="creator-media-kit"
-              value={form.mediaKitUrl}
-              onChange={(event) =>
-                updateField("mediaKitUrl", event.target.value)
-              }
-              placeholder="https://..."
-            />
-          </div>
-        </div>
-
-        <div className="space-y-2 rounded-md border p-3">
-          <p className="text-sm font-medium">Categories</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {CREATOR_CATEGORIES.map((category) => {
-              const checked = form.categories.includes(category);
-              const id = `creator-cat-${category}`;
-              return (
-                <label
-                  key={category}
-                  htmlFor={id}
-                  className="flex cursor-pointer items-center gap-2 text-sm"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-platform">Platform</Label>
+                <Select
+                  value={form.platform}
+                  onValueChange={(value) =>
+                    updateField("platform", value as CreatorPlatform)
+                  }
                 >
-                  <Checkbox
-                    id={id}
-                    checked={checked}
-                    onCheckedChange={(state) =>
-                      toggleCategory(category, state === true)
+                  <SelectTrigger id="creator-platform">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CREATOR_PLATFORMS.map((platform) => (
+                      <SelectItem key={platform} value={platform}>
+                        {formatEnumLabel(platform)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-status">Status</Label>
+                <Select
+                  value={form.status}
+                  onValueChange={(value) =>
+                    updateField("status", value as CreatorStatus)
+                  }
+                >
+                  <SelectTrigger id="creator-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CREATOR_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {formatEnumLabel(status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-email">Contact email</Label>
+                <Input
+                  id="creator-email"
+                  type="email"
+                  value={form.contactEmail}
+                  onChange={(event) =>
+                    updateField("contactEmail", event.target.value)
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-profile-url">Profile URL</Label>
+                <Input
+                  id="creator-profile-url"
+                  value={form.profileUrl}
+                  onChange={(event) =>
+                    updateField("profileUrl", event.target.value)
+                  }
+                  placeholder="https://instagram.com/handle"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-followers">Followers</Label>
+                <Input
+                  id="creator-followers"
+                  type="number"
+                  step="any"
+                  value={form.followers}
+                  onChange={(event) =>
+                    updateField("followers", event.target.value)
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-payout">
+                  Typical payout ({currencyCode})
+                </Label>
+                <Input
+                  id="creator-payout"
+                  type="number"
+                  step="any"
+                  value={form.typicalPayout}
+                  onChange={(event) =>
+                    updateField("typicalPayout", event.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm font-medium">Categories</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {CREATOR_CATEGORIES.map((category) => {
+                  const checked = form.categories.includes(category);
+                  const id = `creator-cat-${category}`;
+                  return (
+                    <label
+                      key={category}
+                      htmlFor={id}
+                      className="flex cursor-pointer items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={id}
+                        checked={checked}
+                        onCheckedChange={(state) =>
+                          toggleCategory(category, state === true)
+                        }
+                      />
+                      <span>{formatEnumLabel(category)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="metrics" className="mt-0 space-y-4">
+            <div className="space-y-3 rounded-md border p-3">
+              <p className="text-sm font-medium">Performance metrics</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="creator-avg-views">Average views</Label>
+                  <Input
+                    id="creator-avg-views"
+                    type="number"
+                    step="any"
+                    value={form.averageViews}
+                    onChange={(event) =>
+                      updateField("averageViews", event.target.value)
                     }
                   />
-                  <span>{formatEnumLabel(category)}</span>
-                </label>
-              );
-            })}
-          </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="creator-engagement">
+                    Engagement rate (%)
+                  </Label>
+                  <Input
+                    id="creator-engagement"
+                    type="number"
+                    step="any"
+                    value={form.engagementRate}
+                    onChange={(event) =>
+                      updateField("engagementRate", event.target.value)
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-md border p-3">
+              <p className="text-sm font-medium">Rates ({currencyCode})</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="creator-cpm">CPM</Label>
+                  <Input
+                    id="creator-cpm"
+                    type="number"
+                    step="any"
+                    value={form.cpm}
+                    onChange={(event) =>
+                      updateField("cpm", event.target.value)
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="creator-est-cost">Estimated cost</Label>
+                  <Input
+                    id="creator-est-cost"
+                    type="number"
+                    step="any"
+                    value={form.estimatedCost}
+                    onChange={(event) =>
+                      updateField("estimatedCost", event.target.value)
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="creator-margin">Typical profit margin</Label>
+                  <Input
+                    id="creator-margin"
+                    type="number"
+                    step="any"
+                    value={form.typicalProfitMargin}
+                    onChange={(event) =>
+                      updateField("typicalProfitMargin", event.target.value)
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="creator-media-kit">Media kit URL</Label>
+              <Input
+                id="creator-media-kit"
+                value={form.mediaKitUrl}
+                onChange={(event) =>
+                  updateField("mediaKitUrl", event.target.value)
+                }
+                placeholder="https://..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="creator-template">Email template</Label>
+              <Select
+                value={form.emailTemplateId}
+                onValueChange={(value) => updateField("emailTemplateId", value)}
+              >
+                <SelectTrigger id="creator-template">
+                  <SelectValue placeholder="Select template" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {templates.map((template) => (
+                    <SelectItem key={template._id} value={template._id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="creator-notes">Notes</Label>
+              <Textarea
+                id="creator-notes"
+                rows={4}
+                value={form.notes}
+                onChange={(event) => updateField("notes", event.target.value)}
+                placeholder="Content style, past performance, or exclusivity notes"
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="legal" className="mt-0 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-legal-name">Legal name</Label>
+                <Input
+                  id="creator-legal-name"
+                  value={form.legalName}
+                  onChange={(event) =>
+                    updateField("legalName", event.target.value)
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="creator-country">Country</Label>
+                <Input
+                  id="creator-country"
+                  value={form.country}
+                  onChange={(event) =>
+                    updateField("country", event.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            <AddressFields
+              idPrefix="creator-shipping"
+              label="Shipping address"
+              value={form.shippingAddress}
+              onChange={(next) => updateField("shippingAddress", next)}
+            />
+          </TabsContent>
         </div>
+      </Tabs>
 
-        <div className="space-y-3 rounded-md border p-3">
-          <p className="text-sm font-medium">Performance metrics</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-followers">Followers</Label>
-              <Input
-                id="creator-followers"
-                type="number"
-                step="any"
-                value={form.followers}
-                onChange={(event) =>
-                  updateField("followers", event.target.value)
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-avg-views">Average views</Label>
-              <Input
-                id="creator-avg-views"
-                type="number"
-                step="any"
-                value={form.averageViews}
-                onChange={(event) =>
-                  updateField("averageViews", event.target.value)
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-engagement">Engagement rate (%)</Label>
-              <Input
-                id="creator-engagement"
-                type="number"
-                step="any"
-                value={form.engagementRate}
-                onChange={(event) =>
-                  updateField("engagementRate", event.target.value)
-                }
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3 rounded-md border p-3">
-          <p className="text-sm font-medium">Rates ({currencyCode})</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-cpm">CPM</Label>
-              <Input
-                id="creator-cpm"
-                type="number"
-                step="any"
-                value={form.cpm}
-                onChange={(event) => updateField("cpm", event.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-est-cost">Estimated cost</Label>
-              <Input
-                id="creator-est-cost"
-                type="number"
-                step="any"
-                value={form.estimatedCost}
-                onChange={(event) =>
-                  updateField("estimatedCost", event.target.value)
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-payout">Typical payout</Label>
-              <Input
-                id="creator-payout"
-                type="number"
-                step="any"
-                value={form.typicalPayout}
-                onChange={(event) =>
-                  updateField("typicalPayout", event.target.value)
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="creator-margin">Typical profit margin</Label>
-              <Input
-                id="creator-margin"
-                type="number"
-                step="any"
-                value={form.typicalProfitMargin}
-                onChange={(event) =>
-                  updateField("typicalProfitMargin", event.target.value)
-                }
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="creator-template">Email template</Label>
-          <Select
-            value={form.emailTemplateId}
-            onValueChange={(value) => updateField("emailTemplateId", value)}
-          >
-            <SelectTrigger id="creator-template">
-              <SelectValue placeholder="Select template" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-              {templates.map((template) => (
-                <SelectItem key={template._id} value={template._id}>
-                  {template.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <AddressFields
-          idPrefix="creator-shipping"
-          label="Shipping address"
-          value={form.shippingAddress}
-          onChange={(next) => updateField("shippingAddress", next)}
-        />
-
-        <div className="space-y-1.5">
-          <Label htmlFor="creator-notes">Notes</Label>
-          <Textarea
-            id="creator-notes"
-            rows={4}
-            value={form.notes}
-            onChange={(event) => updateField("notes", event.target.value)}
-            placeholder="Content style, past performance, or exclusivity notes"
-          />
-        </div>
-      </div>
-
-      <SheetFooter className="flex-row justify-end gap-2 border-t pt-4">
+      <SheetFooter className="flex-row justify-end gap-2 border-t px-4 py-3">
         <Button
           type="button"
           variant="outline"
@@ -821,7 +861,7 @@ export function CreatorsView() {
                 <TableHead>Followers / Engagement</TableHead>
                 <TableHead>Typical payout / Margin</TableHead>
                 <TableHead>Contact email</TableHead>
-                <TableHead className="w-[152px] text-right">Actions</TableHead>
+                <TableHead className="w-[184px] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -899,6 +939,29 @@ export function CreatorsView() {
                     <TableCell className="text-right">
                       <TooltipProvider>
                         <div className="flex items-center justify-end gap-1">
+                          {creator.contactEmail ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8"
+                                  onClick={() => {
+                                    void navigator.clipboard
+                                      .writeText(creator.contactEmail ?? "")
+                                      .then(
+                                        () => toast.success("Email copied."),
+                                        () => toast.error("Could not copy email."),
+                                      );
+                                  }}
+                                  aria-label={`Copy email for ${creator.displayName}`}
+                                >
+                                  <Copy className="size-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Copy email</TooltipContent>
+                            </Tooltip>
+                          ) : null}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button

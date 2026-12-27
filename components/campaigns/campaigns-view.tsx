@@ -9,6 +9,7 @@ import {
 import {
   ExternalLink,
   Globe,
+  Link2,
   Megaphone,
   Pencil,
   Plus,
@@ -53,6 +54,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useWorkspace } from "@/components/workspace-context";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -603,7 +610,7 @@ export function CampaignsView() {
                 <TableHead>Budget</TableHead>
                 <TableHead>Dates</TableHead>
                 <TableHead>Brief</TableHead>
-                <TableHead className="w-[88px] text-right">Actions</TableHead>
+                <TableHead className="w-[120px] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -667,26 +674,60 @@ export function CampaignsView() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          onClick={() => openEditSheet(campaign)}
-                          aria-label={`Edit ${campaign.title}`}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive size-8"
-                          onClick={() => setDeleteTarget(campaign)}
-                          aria-label={`Delete ${campaign.title}`}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
+                      <TooltipProvider>
+                        <div className="flex items-center justify-end gap-1">
+                          {campaign.portalEnabled &&
+                          campaign.portalSlug &&
+                          campaign.portalToken ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8"
+                                  onClick={() => {
+                                    const url = `${window.location.origin}/portal/${encodeURIComponent(campaign.portalSlug ?? "")}?token=${encodeURIComponent(campaign.portalToken ?? "")}`;
+                                    void navigator.clipboard
+                                      .writeText(url)
+                                      .then(
+                                        () =>
+                                          toast.success(
+                                            "Portal link copied.",
+                                          ),
+                                        () =>
+                                          toast.error(
+                                            "Could not copy portal link.",
+                                          ),
+                                      );
+                                  }}
+                                  aria-label={`Copy portal link for ${campaign.title}`}
+                                >
+                                  <Link2 className="size-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Copy portal link</TooltipContent>
+                            </Tooltip>
+                          ) : null}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            onClick={() => openEditSheet(campaign)}
+                            aria-label={`Edit ${campaign.title}`}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:text-destructive size-8"
+                            onClick={() => setDeleteTarget(campaign)}
+                            aria-label={`Delete ${campaign.title}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </TooltipProvider>
                     </TableCell>
                   </TableRow>
                 );

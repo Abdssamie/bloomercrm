@@ -76,6 +76,7 @@ export const getOptions = query({
         followers: c.followers,
         engagementRate: c.engagementRate,
         typicalPayout: c.typicalPayout,
+        mediaKitUrl: c.mediaKitUrl,
       })),
       campaigns: campaigns.map((c) => ({
         _id: c._id,
@@ -84,6 +85,9 @@ export const getOptions = query({
         objective: c.objective,
         currencyCode: c.currencyCode,
         status: c.status,
+        portalEnabled: c.portalEnabled,
+        portalSlug: c.portalSlug,
+        portalToken: c.portalToken,
       })),
       deals: deals.map((d) => ({
         _id: d._id,
@@ -94,6 +98,8 @@ export const getOptions = query({
         creatorPayout: d.creatorPayout,
         agencyMargin: d.agencyMargin,
         deliverablesSummary: d.deliverablesSummary,
+        timelines: d.timelines,
+        paymentTerms: d.paymentTerms,
       })),
       emailTemplates: emailTemplates.map((t) => ({
         _id: t._id,

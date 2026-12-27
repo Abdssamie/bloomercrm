@@ -2,6 +2,7 @@ import { Composio } from "@composio/convex";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import { action, env, internalQuery, query } from "./_generated/server";
+import { captureConvexException } from "./lib/sentry";
 
 const EMAIL_TOOLKITS = ["gmail", "outlook"] as const;
 const emailToolkitValidator = v.union(v.literal("gmail"), v.literal("outlook"));
@@ -76,14 +77,23 @@ export const connectEmailAccount = action({
 
     assertAllowedCallbackUrl(args.callbackUrl);
 
-    return await composio.createConnectLink(ctx, {
-      userId: identity.subject,
-      toolkit: args.provider,
-      callbackUrl: args.callbackUrl,
-      config: {
-        toolkits: [...EMAIL_TOOLKITS],
-      },
-    });
+    try {
+      return await composio.createConnectLink(ctx, {
+        userId: identity.subject,
+        toolkit: args.provider,
+        callbackUrl: args.callbackUrl,
+        config: {
+          toolkits: [...EMAIL_TOOLKITS],
+        },
+      });
+    } catch (error) {
+      await captureConvexException(error, {
+        action: "connectEmailAccount",
+        partner: "composio",
+        tags: { provider: args.provider },
+      });
+      throw error;
+    }
   },
 });
 

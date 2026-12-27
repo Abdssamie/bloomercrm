@@ -15,15 +15,15 @@ import {
 export function WorkspaceAuthGate({
   returnTo,
   title = "Sign in required",
-  description = "Sign in with WorkOS AuthKit to access your agency workspace.",
+  description = "Sign in to access your agency workspace.",
 }: {
   returnTo: string;
   title?: string;
   description?: string;
 }) {
   return (
-    <div className="px-4 lg:px-6">
-      <Card className="max-w-lg">
+    <div className="w-full max-w-lg px-4 lg:px-6">
+      <Card className="w-full">
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>

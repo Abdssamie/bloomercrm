@@ -155,6 +155,19 @@ export const aiDraftSourceValidator = v.object({
   url: v.string(),
 });
 
+export const firecrawlCrawlTargetTypeValidator = v.union(
+  v.literal("brand"),
+  v.literal("creator"),
+  v.literal("general"),
+);
+
+export const firecrawlCrawlStatusValidator = v.union(
+  v.literal("scraping"),
+  v.literal("completed"),
+  v.literal("failed"),
+  v.literal("cancelled"),
+);
+
 export const addressValidator = v.object({
   line1: v.optional(v.string()),
   line2: v.optional(v.string()),
@@ -162,6 +175,12 @@ export const addressValidator = v.object({
   state: v.optional(v.string()),
   postalCode: v.optional(v.string()),
   country: v.optional(v.string()),
+});
+
+export const workspaceCustomVariableValidator = v.object({
+  key: v.string(),
+  label: v.string(),
+  value: v.string(),
 });
 
 export type WorkspaceRole = Infer<typeof workspaceRoleValidator>;
@@ -185,4 +204,11 @@ export type PdfTemplateKind = Infer<typeof pdfTemplateKindValidator>;
 export type AiDraftStatus = Infer<typeof aiDraftStatusValidator>;
 export type AiDraftAudience = Infer<typeof aiDraftAudienceValidator>;
 export type AiDraftSource = Infer<typeof aiDraftSourceValidator>;
+export type FirecrawlCrawlTargetType = Infer<
+  typeof firecrawlCrawlTargetTypeValidator
+>;
+export type FirecrawlCrawlStatus = Infer<typeof firecrawlCrawlStatusValidator>;
 export type Address = Infer<typeof addressValidator>;
+export type WorkspaceCustomVariable = Infer<
+  typeof workspaceCustomVariableValidator
+>;

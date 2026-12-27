@@ -12,6 +12,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/components/workspace-context";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -83,22 +84,34 @@ export function WorkspaceSwitcher() {
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
                 size="lg"
+                data-tour="workspace-switcher"
+                tooltip={activeWorkspace?.name ?? "Workspaces"}
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
               >
-                <div className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 items-center justify-center rounded-lg">
+                <div className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
                   <Building2 className="size-4" />
                 </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">
-                    {isLoading
-                      ? "Loading workspace"
-                      : (activeWorkspace?.name ?? "Bloomshine")}
-                  </span>
+                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate font-medium">
+                      {isLoading
+                        ? "Loading workspace"
+                        : (activeWorkspace?.name ?? "Bloomshine")}
+                    </span>
+                    {activeWorkspace?.isDemo ? (
+                      <Badge
+                        variant="secondary"
+                        className="h-4 px-1.5 text-[10px] font-medium"
+                      >
+                        Demo
+                      </Badge>
+                    ) : null}
+                  </div>
                   <span className="text-muted-foreground truncate text-xs">
                     {activeWorkspace?.slug ?? "Revenue Ops"}
                   </span>
                 </div>
-                <ChevronsUpDown className="ml-auto size-4" />
+                <ChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
               </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-72 rounded-lg">
@@ -119,9 +132,19 @@ export function WorkspaceSwitcher() {
                       <Building2 className="size-4" />
                       <div className="flex flex-1 items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-medium">
-                            {workspace.name}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate font-medium">
+                              {workspace.name}
+                            </p>
+                            {workspace.isDemo ? (
+                              <Badge
+                                variant="secondary"
+                                className="h-4 px-1.5 text-[10px] font-medium"
+                              >
+                                Demo
+                              </Badge>
+                            ) : null}
+                          </div>
                           <p className="text-muted-foreground truncate text-xs">
                             {workspace.slug}
                           </p>

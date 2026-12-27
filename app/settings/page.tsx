@@ -16,7 +16,7 @@ export default function SettingsPage() {
   return (
     <BaseLayout
       title="Settings"
-      description="Account, workspace, and team access"
+      description="Account, workspace, team access, and connected inboxes"
     >
       <Suspense fallback={<SettingsFallback />}>
         <SettingsView />

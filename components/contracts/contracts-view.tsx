@@ -892,7 +892,7 @@ export function ContractsView() {
     return (
       <WorkspaceAuthGate
         returnTo="/contracts"
-        description="Sign in with WorkOS AuthKit to manage contracts and stored agreement files."
+        description="Sign in to manage contracts and stored agreement files."
       />
     );
   }

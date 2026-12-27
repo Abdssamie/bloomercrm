@@ -1,8 +1,10 @@
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import {
   FirecrawlClient,
   type FirecrawlDocument,
   type SearchResult,
 } from "@firecrawl/firecrawl-convex";
+import { generateText } from "ai";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -12,6 +14,7 @@ import {
   renderEmailTemplate,
   type EmailRenderContext,
 } from "./lib/emailTemplates";
+import { captureConvexException } from "./lib/sentry";
 import {
   extractDomain,
   findVerifiedBrandEmail,
@@ -28,8 +31,7 @@ import { aiDraftAudienceValidator } from "./lib/validators";
 
 const firecrawl = new FirecrawlClient(components.firecrawl);
 
-const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
-const DEFAULT_AI_MODEL = "gpt-4o-mini";
+const GEMINI_MODEL_ID = "gemini-helium";
 const LLM_TIMEOUT_MS = 20_000;
 const MAX_SCRAPE_CHARS = 3_500;
 const MAX_TOTAL_RESEARCH_CHARS = 8_000;
@@ -179,58 +181,49 @@ function formatResearchDigest(pages: ResearchPage[]): string {
   return sections.join("\n\n---\n\n");
 }
 
-async function callOpenAiJson(
+function stripJsonCodeFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+async function callGeminiJson(
   systemPrompt: string,
   userPrompt: string,
 ): Promise<{ data: Record<string, unknown>; model: string } | null> {
-  const apiKey = env.AI_API_KEY?.trim();
+  const apiKey = env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
   if (!apiKey) {
     return null;
   }
-  const baseUrl = (env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL).replace(
-    /\/+$/,
-    "",
-  );
-  const model = env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
 
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    const google = createGoogleGenerativeAI({ apiKey });
+    const result = await generateText({
+      model: google(GEMINI_MODEL_ID),
+      system: `${systemPrompt}\nRespond with valid JSON only, without markdown fences.`,
+      prompt: userPrompt,
+      temperature: 0.2,
+      abortSignal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     });
-    if (!response.ok) {
-      return null;
-    }
-    const payload = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string | null } }>;
-    };
-    const content = payload.choices?.[0]?.message?.content;
+    const content = result.text.trim();
     if (!content) {
       return null;
     }
-    const parsed: unknown = JSON.parse(content);
+    const parsed: unknown = JSON.parse(stripJsonCodeFence(content));
     const record = asRecord(parsed);
     if (!record) {
       return null;
     }
     return {
       data: record,
-      model,
+      model: GEMINI_MODEL_ID,
     };
-  } catch {
+  } catch (error) {
+    await captureConvexException(error, {
+      action: "callGeminiJson",
+      partner: "google",
+      tags: { model: GEMINI_MODEL_ID },
+    });
     return null;
   }
 }
@@ -479,17 +472,38 @@ export const enrichBrand = action({
           return { scrapedDoc, searchRes };
         } catch (error) {
           firecrawlError = error;
+          await captureConvexException(error, {
+            action: "enrichBrand.firecrawl",
+            partner: "firecrawl",
+            workspaceId: args.workspaceId,
+          });
           return null;
         }
       })(),
       tregEnabled
-        ? lookupBrandMetaAds({ brandName: brand.name, domain }).catch(() => null)
+        ? lookupBrandMetaAds({ brandName: brand.name, domain }).catch(
+            async (error) => {
+              await captureConvexException(error, {
+                action: "enrichBrand.tregMetaAds",
+                partner: "treg",
+                workspaceId: args.workspaceId,
+              });
+              return null;
+            },
+          )
         : Promise.resolve(null),
       tregEnabled && !brand.contactEmail && brand.contactName && domain
         ? findVerifiedBrandEmail({
             fullName: brand.contactName,
             domain,
-          }).catch(() => null)
+          }).catch(async (error) => {
+            await captureConvexException(error, {
+              action: "enrichBrand.tregEmail",
+              partner: "treg",
+              workspaceId: args.workspaceId,
+            });
+            return null;
+          })
         : Promise.resolve(null),
     ]);
 
@@ -561,7 +575,7 @@ export const enrichBrand = action({
         : "";
 
     const llmResult = digest
-      ? await callOpenAiJson(
+      ? await callGeminiJson(
           `You extract factual CRM profile fields for a brand strictly from the provided web excerpts.
 Return a JSON object with optional string fields:
 website, industry, subNiche, region, instagramUrl, linkedInUrl, notes,
@@ -770,10 +784,23 @@ export const enrichCreator = action({
           return { scrapedDoc, searchRes };
         } catch (error) {
           firecrawlError = error;
+          await captureConvexException(error, {
+            action: "enrichCreator.firecrawl",
+            partner: "firecrawl",
+            workspaceId: args.workspaceId,
+          });
           return null;
         }
       })(),
-      lookupSocial().catch(() => null),
+      lookupSocial().catch(async (error) => {
+        await captureConvexException(error, {
+          action: "enrichCreator.tregSocial",
+          partner: "treg",
+          workspaceId: args.workspaceId,
+          tags: { platform: creator.platform },
+        });
+        return null;
+      }),
     ]);
 
     if (firecrawlOutcome) {
@@ -830,7 +857,7 @@ export const enrichCreator = action({
 
     const digest = uniquePages.length > 0 ? formatResearchDigest(uniquePages) : "";
     const llmResult = digest
-      ? await callOpenAiJson(
+      ? await callGeminiJson(
           `You extract factual public profile fields for an influencer/creator strictly from the provided web excerpts.
 Return a JSON object with optional fields:
 profileUrl (string), country (string), followers (number), averageViews (number), engagementRate (number), mediaKitUrl (string), notes (string summarizing public bio and content focus),
@@ -1141,8 +1168,13 @@ export const generateEmailDraft = action({
             url: page.url,
           }));
           researchDigest = formatResearchDigest(pages);
-        } catch {
+        } catch (error) {
           // Keep drafting functional even if optional research encounters an error.
+          await captureConvexException(error, {
+            action: "generateEmailDraft.firecrawl",
+            partner: "firecrawl",
+            workspaceId: args.workspaceId,
+          });
           sources = [];
         }
       }
@@ -1153,7 +1185,7 @@ export const generateEmailDraft = action({
     let model: string | undefined;
 
     const goal = args.goal?.trim();
-    const llmResult = await callOpenAiJson(
+    const llmResult = await callGeminiJson(
       `You write concise, natural, high-converting influencer marketing agency emails for ${context.workspaceName}.
 Return a JSON object with exact string keys "subject" and "body" (plain text email, no markdown fences, no emojis).
 Ground every claim in the provided CRM record and optional web research. Do not invent prices, dates, or fake metrics.`,
@@ -1283,24 +1315,45 @@ export const sendDraftViaComposio = action({
     }
 
     const isGmail = selected.toolkitSlug === "gmail";
-    const result = await composio.executeTool(ctx, {
-      userId: identity.subject,
-      connectedAccountId: selected.connectedAccountId,
-      toolSlug: isGmail ? "GMAIL_SEND_EMAIL" : "OUTLOOK_OUTLOOK_SEND_EMAIL",
-      arguments: isGmail
-        ? {
-            recipient_email: recipientEmail,
-            subject: draft.subject,
-            body: draft.body,
-          }
-        : {
-            to_email: recipientEmail,
-            subject: draft.subject,
-            body: draft.body,
-          },
-    });
+    const toolSlug = isGmail ? "GMAIL_SEND_EMAIL" : "OUTLOOK_OUTLOOK_SEND_EMAIL";
+    let result: Awaited<ReturnType<typeof composio.executeTool>>;
+    try {
+      result = await composio.executeTool(ctx, {
+        userId: identity.subject,
+        connectedAccountId: selected.connectedAccountId,
+        toolSlug,
+        arguments: isGmail
+          ? {
+              recipient_email: recipientEmail,
+              subject: draft.subject,
+              body: draft.body,
+            }
+          : {
+              to_email: recipientEmail,
+              subject: draft.subject,
+              body: draft.body,
+            },
+      });
+    } catch (error) {
+      await captureConvexException(error, {
+        action: "sendDraftViaComposio",
+        partner: "composio",
+        workspaceId: args.workspaceId,
+        tags: { provider: selected.toolkitSlug },
+      });
+      throw error;
+    }
 
     if (!result.successful) {
+      await captureConvexException(
+        new Error(`Email provider tool returned unsuccessful: ${toolSlug}`),
+        {
+          action: "sendDraftViaComposio",
+          partner: "composio",
+          workspaceId: args.workspaceId,
+          tags: { provider: selected.toolkitSlug },
+        },
+      );
       throw new ConvexError({
         code: "EXTERNAL_ERROR",
         message:

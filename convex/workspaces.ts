@@ -2,13 +2,23 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import {
+  applyClearFields,
+  omitUndefined,
   requireIdentity,
   requireUser,
   requireWorkspaceAdmin,
   requireWorkspaceMember,
   slugify,
 } from "./lib/auth";
-import { workspaceRoleValidator } from "./lib/validators";
+import {
+  CUSTOM_VARIABLE_KEY_REGEX,
+  MAX_CUSTOM_VARIABLES,
+} from "./lib/emailTemplates";
+import {
+  workspaceCustomVariableValidator,
+  workspaceRoleValidator,
+  type WorkspaceCustomVariable,
+} from "./lib/validators";
 
 async function generateUniqueSlug(
   ctx: Parameters<typeof requireUser>[0],
@@ -178,20 +188,106 @@ export const update = mutation({
     workspaceId: v.id("workspaces"),
     name: v.optional(v.string()),
     currencyCode: v.optional(v.string()),
+    emailSignature: v.optional(v.string()),
+    customVariables: v.optional(v.array(workspaceCustomVariableValidator)),
+    clearFields: v.optional(v.array(v.literal("emailSignature"))),
   },
   handler: async (ctx, args) => {
     await requireWorkspaceAdmin(ctx, args.workspaceId);
-    const patch: Partial<Doc<"workspaces">> = { updatedAt: Date.now() };
+
+    let normalizedName: string | undefined;
     if (args.name !== undefined) {
       const trimmed = args.name.trim();
       if (!trimmed) {
-        throw new ConvexError({ code: "VALIDATION", message: "Workspace name cannot be empty" });
+        throw new ConvexError({
+          code: "VALIDATION",
+          message: "Workspace name cannot be empty",
+        });
       }
-      patch.name = trimmed;
+      normalizedName = trimmed;
     }
+
+    let normalizedCurrency: string | undefined;
     if (args.currencyCode !== undefined) {
-      patch.currencyCode = args.currencyCode.toUpperCase();
+      const trimmed = args.currencyCode.trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(trimmed)) {
+        throw new ConvexError({
+          code: "VALIDATION",
+          message: "Currency code must be a 3-letter ISO code (e.g. EUR, USD).",
+        });
+      }
+      normalizedCurrency = trimmed;
     }
+
+    let normalizedSignature: string | undefined;
+    if (args.emailSignature !== undefined) {
+      if (args.emailSignature.length > 2_000) {
+        throw new ConvexError({
+          code: "VALIDATION",
+          message: "Email signature must be 2,000 characters or fewer.",
+        });
+      }
+      const trimmed = args.emailSignature.trim();
+      normalizedSignature = trimmed || undefined;
+    }
+
+    let normalizedCustomVariables: WorkspaceCustomVariable[] | undefined;
+    if (args.customVariables !== undefined) {
+      if (args.customVariables.length > MAX_CUSTOM_VARIABLES) {
+        throw new ConvexError({
+          code: "VALIDATION",
+          message: `You can define up to ${MAX_CUSTOM_VARIABLES} custom variables.`,
+        });
+      }
+      const seenKeys = new Set<string>();
+      normalizedCustomVariables = args.customVariables.map((entry) => {
+        const key = entry.key.trim();
+        const label = entry.label.trim();
+        const value = entry.value.trim();
+
+        if (!CUSTOM_VARIABLE_KEY_REGEX.test(key)) {
+          throw new ConvexError({
+            code: "VALIDATION",
+            message: `Invalid variable key "${key}". Use lowercase letters, numbers, and underscores starting with a letter (max 32 characters).`,
+          });
+        }
+        if (seenKeys.has(key)) {
+          throw new ConvexError({
+            code: "VALIDATION",
+            message: `Duplicate custom variable key "${key}".`,
+          });
+        }
+        if (!label || label.length > 64) {
+          throw new ConvexError({
+            code: "VALIDATION",
+            message: `Custom variable "${key}" requires a label (1–64 characters).`,
+          });
+        }
+        if (value.length > 500) {
+          throw new ConvexError({
+            code: "VALIDATION",
+            message: `Value for "${key}" must be 500 characters or fewer.`,
+          });
+        }
+        seenKeys.add(key);
+        return { key, label, value };
+      });
+    }
+
+    const patch: Partial<Doc<"workspaces">> = applyClearFields<
+      Doc<"workspaces">,
+      "emailSignature"
+    >(
+      omitUndefined({
+        name: normalizedName,
+        currencyCode: normalizedCurrency,
+        emailSignature: normalizedSignature,
+        customVariables: normalizedCustomVariables,
+        updatedAt: Date.now(),
+      }),
+      args.clearFields,
+    );
+
     await ctx.db.patch("workspaces", args.workspaceId, patch);
     return args.workspaceId;
   },

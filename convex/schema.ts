@@ -16,12 +16,15 @@ import {
   dealWorkflowStatusValidator,
   emailTemplateAudienceValidator,
   emailTemplateStageValidator,
+  firecrawlCrawlStatusValidator,
+  firecrawlCrawlTargetTypeValidator,
   invoiceStatusValidator,
   pdfTemplateKindValidator,
   replyStatusValidator,
   shortlistStatusValidator,
   taskPriorityValidator,
   taskStatusValidator,
+  workspaceCustomVariableValidator,
   workspaceRoleValidator,
 } from "./lib/validators";
 
@@ -42,6 +45,9 @@ export default defineSchema({
     slug: v.string(),
     currencyCode: v.string(),
     ownerUserId: v.id("users"),
+    isDemo: v.optional(v.boolean()),
+    emailSignature: v.optional(v.string()),
+    customVariables: v.optional(v.array(workspaceCustomVariableValidator)),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -275,4 +281,31 @@ export default defineSchema({
   })
     .index("by_workspace_user", ["workspaceId", "userId"])
     .index("by_thread_id", ["threadId"]),
+
+  firecrawlCrawls: defineTable({
+    workspaceId: v.id("workspaces"),
+    userId: v.id("users"),
+    crawlId: v.string(),
+    jobId: v.optional(v.string()),
+    url: v.string(),
+    targetType: firecrawlCrawlTargetTypeValidator,
+    brandId: v.optional(v.id("brands")),
+    creatorId: v.optional(v.id("creators")),
+    threadId: v.optional(v.string()),
+    status: firecrawlCrawlStatusValidator,
+    pageCount: v.number(),
+    total: v.optional(v.number()),
+    creditsUsed: v.optional(v.number()),
+    unstored: v.optional(v.number()),
+    summary: v.optional(v.string()),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    completedAt: v.optional(v.number()),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_crawl_id", ["crawlId"])
+    .index("by_workspace_brand", ["workspaceId", "brandId"])
+    .index("by_workspace_creator", ["workspaceId", "creatorId"])
+    .index("by_workspace_thread", ["workspaceId", "threadId"]),
 });

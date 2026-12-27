@@ -207,7 +207,7 @@ function DraftEditorSheetBody({
 
         {draft.sources && draft.sources.length > 0 ? (
           <div className="bg-muted/40 space-y-1.5 rounded-lg border p-3">
-            <div className="text-xs font-medium">Firecrawl research sources</div>
+            <div className="text-xs font-medium">Web research sources</div>
             <ul className="space-y-1 text-xs">
               {draft.sources.map((source) => {
                 const url = safeExternalUrl(source.url);
@@ -407,10 +407,9 @@ export function AiDraftsTab({
               </Badge>
             ) : (
               <span className="text-muted-foreground text-xs">
-                Copy or open drafts in{" "}
-                <span className="font-mono">mailto:</span>, or{" "}
+                Copy or open drafts in your mail app, or{" "}
                 <Link
-                  href="/templates?tab=inboxes"
+                  href="/settings?tab=inboxes"
                   className="text-foreground underline underline-offset-4"
                 >
                   connect Gmail/Outlook
@@ -500,7 +499,7 @@ export function AiDraftsTab({
                           </p>
                           {draft.sources && draft.sources.length > 0 ? (
                             <div className="text-muted-foreground mt-1 text-[11px]">
-                              {draft.sources.length} Firecrawl{" "}
+                              {draft.sources.length} web{" "}
                               {draft.sources.length === 1 ? "source" : "sources"}
                             </div>
                           ) : null}
@@ -590,7 +589,7 @@ export function AiDraftsTab({
                                   </a>
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>Open in mailto:</TooltipContent>
+                              <TooltipContent>Open in mail app</TooltipContent>
                             </Tooltip>
 
                             {canSendDirectly ? (

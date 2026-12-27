@@ -8,6 +8,7 @@ import {
 } from "convex/react";
 import {
   Building2,
+  Copy,
   ExternalLink,
   Globe,
   MailPlus,
@@ -54,6 +55,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -143,6 +145,7 @@ function BrandFormSheetContent({
     initialBrandValues(brand),
   );
   const [submitting, setSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState<"basics" | "profile">("basics");
 
   const updateField = <K extends keyof BrandFormValues>(
     field: K,
@@ -155,6 +158,7 @@ function BrandFormSheetContent({
     event.preventDefault();
     const trimmedName = form.name.trim();
     if (!trimmedName) {
+      setActiveTab("basics");
       toast.error("Brand name is required.");
       return;
     }
@@ -244,9 +248,9 @@ function BrandFormSheetContent({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <SheetHeader>
+      <SheetHeader className="border-b px-4 py-4">
         <SheetTitle>{brand ? "Edit brand" : "New brand"}</SheetTitle>
         <SheetDescription>
           {brand
@@ -255,206 +259,226 @@ function BrandFormSheetContent({
         </SheetDescription>
       </SheetHeader>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="brand-name">Name *</Label>
-          <Input
-            id="brand-name"
-            required
-            value={form.name}
-            onChange={(event) => updateField("name", event.target.value)}
-            placeholder="Acme Cosmetics"
-          />
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as "basics" | "profile")}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="border-b px-4 py-2.5">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="basics">Basics</TabsTrigger>
+            <TabsTrigger value="profile">Profile &amp; Billing</TabsTrigger>
+          </TabsList>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-status">Status</Label>
-            <Select
-              value={form.status}
-              onValueChange={(value) =>
-                updateField("status", value as BrandStatus)
-              }
-            >
-              <SelectTrigger id="brand-status">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {BRAND_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {formatEnumLabel(status)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-reply-status">Reply status</Label>
-            <Select
-              value={form.replyStatus}
-              onValueChange={(value) =>
-                updateField("replyStatus", value as ReplyStatus)
-              }
-            >
-              <SelectTrigger id="brand-reply-status">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {REPLY_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {formatEnumLabel(status)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-website">Website</Label>
-            <Input
-              id="brand-website"
-              value={form.website}
-              onChange={(event) => updateField("website", event.target.value)}
-              placeholder="https://example.com"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-region">Region</Label>
-            <Input
-              id="brand-region"
-              value={form.region}
-              onChange={(event) => updateField("region", event.target.value)}
-              placeholder="Europe / North America"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-industry">Industry</Label>
-            <Input
-              id="brand-industry"
-              value={form.industry}
-              onChange={(event) => updateField("industry", event.target.value)}
-              placeholder="Beauty"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-subniche">Sub-niche</Label>
-            <Input
-              id="brand-subniche"
-              value={form.subNiche}
-              onChange={(event) => updateField("subNiche", event.target.value)}
-              placeholder="Skincare"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-instagram">Instagram URL</Label>
-            <Input
-              id="brand-instagram"
-              value={form.instagramUrl}
-              onChange={(event) =>
-                updateField("instagramUrl", event.target.value)
-              }
-              placeholder="https://instagram.com/brand"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-linkedin">LinkedIn URL</Label>
-            <Input
-              id="brand-linkedin"
-              value={form.linkedInUrl}
-              onChange={(event) =>
-                updateField("linkedInUrl", event.target.value)
-              }
-              placeholder="https://linkedin.com/company/brand"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-3 rounded-md border p-3">
-          <p className="text-sm font-medium">Primary contact</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          <TabsContent value="basics" className="mt-0 space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="brand-contact-name">Contact name</Label>
+              <Label htmlFor="brand-name">Name *</Label>
               <Input
-                id="brand-contact-name"
-                value={form.contactName}
-                onChange={(event) =>
-                  updateField("contactName", event.target.value)
-                }
+                id="brand-name"
+                required
+                value={form.name}
+                onChange={(event) => updateField("name", event.target.value)}
+                placeholder="Acme Cosmetics"
               />
             </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-status">Status</Label>
+                <Select
+                  value={form.status}
+                  onValueChange={(value) =>
+                    updateField("status", value as BrandStatus)
+                  }
+                >
+                  <SelectTrigger id="brand-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BRAND_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {formatEnumLabel(status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-reply-status">Reply status</Label>
+                <Select
+                  value={form.replyStatus}
+                  onValueChange={(value) =>
+                    updateField("replyStatus", value as ReplyStatus)
+                  }
+                >
+                  <SelectTrigger id="brand-reply-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REPLY_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {formatEnumLabel(status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="brand-contact-title">Contact title</Label>
+              <Label htmlFor="brand-website">Website</Label>
               <Input
-                id="brand-contact-title"
-                value={form.contactTitle}
-                onChange={(event) =>
-                  updateField("contactTitle", event.target.value)
-                }
+                id="brand-website"
+                value={form.website}
+                onChange={(event) => updateField("website", event.target.value)}
+                placeholder="https://example.com"
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="brand-contact-email">Contact email</Label>
-              <Input
-                id="brand-contact-email"
-                type="email"
-                value={form.contactEmail}
-                onChange={(event) =>
-                  updateField("contactEmail", event.target.value)
-                }
+
+            <div className="space-y-3 rounded-md border p-3">
+              <p className="text-sm font-medium">Primary contact</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="brand-contact-name">Contact name</Label>
+                  <Input
+                    id="brand-contact-name"
+                    value={form.contactName}
+                    onChange={(event) =>
+                      updateField("contactName", event.target.value)
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="brand-contact-title">Contact title</Label>
+                  <Input
+                    id="brand-contact-title"
+                    value={form.contactTitle}
+                    onChange={(event) =>
+                      updateField("contactTitle", event.target.value)
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="brand-contact-email">Contact email</Label>
+                  <Input
+                    id="brand-contact-email"
+                    type="email"
+                    value={form.contactEmail}
+                    onChange={(event) =>
+                      updateField("contactEmail", event.target.value)
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="brand-notes">Notes</Label>
+              <Textarea
+                id="brand-notes"
+                rows={4}
+                value={form.notes}
+                onChange={(event) => updateField("notes", event.target.value)}
+                placeholder="Account context, budgets, or outreach notes"
               />
             </div>
-          </div>
+          </TabsContent>
+
+          <TabsContent value="profile" className="mt-0 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-industry">Industry</Label>
+                <Input
+                  id="brand-industry"
+                  value={form.industry}
+                  onChange={(event) =>
+                    updateField("industry", event.target.value)
+                  }
+                  placeholder="Beauty"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-subniche">Sub-niche</Label>
+                <Input
+                  id="brand-subniche"
+                  value={form.subNiche}
+                  onChange={(event) =>
+                    updateField("subNiche", event.target.value)
+                  }
+                  placeholder="Skincare"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="brand-region">Region</Label>
+              <Input
+                id="brand-region"
+                value={form.region}
+                onChange={(event) => updateField("region", event.target.value)}
+                placeholder="Europe / North America"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-instagram">Instagram URL</Label>
+                <Input
+                  id="brand-instagram"
+                  value={form.instagramUrl}
+                  onChange={(event) =>
+                    updateField("instagramUrl", event.target.value)
+                  }
+                  placeholder="https://instagram.com/brand"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="brand-linkedin">LinkedIn URL</Label>
+                <Input
+                  id="brand-linkedin"
+                  value={form.linkedInUrl}
+                  onChange={(event) =>
+                    updateField("linkedInUrl", event.target.value)
+                  }
+                  placeholder="https://linkedin.com/company/brand"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="brand-template">Email template</Label>
+              <Select
+                value={form.emailTemplateId}
+                onValueChange={(value) => updateField("emailTemplateId", value)}
+              >
+                <SelectTrigger id="brand-template">
+                  <SelectValue placeholder="Select template" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {templates.map((template) => (
+                    <SelectItem key={template._id} value={template._id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <AddressFields
+              idPrefix="brand-billing"
+              label="Billing address"
+              value={form.billingAddress}
+              onChange={(next) => updateField("billingAddress", next)}
+            />
+          </TabsContent>
         </div>
+      </Tabs>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="brand-template">Email template</Label>
-          <Select
-            value={form.emailTemplateId}
-            onValueChange={(value) => updateField("emailTemplateId", value)}
-          >
-            <SelectTrigger id="brand-template">
-              <SelectValue placeholder="Select template" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-              {templates.map((template) => (
-                <SelectItem key={template._id} value={template._id}>
-                  {template.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <AddressFields
-          idPrefix="brand-billing"
-          label="Billing address"
-          value={form.billingAddress}
-          onChange={(next) => updateField("billingAddress", next)}
-        />
-
-        <div className="space-y-1.5">
-          <Label htmlFor="brand-notes">Notes</Label>
-          <Textarea
-            id="brand-notes"
-            rows={4}
-            value={form.notes}
-            onChange={(event) => updateField("notes", event.target.value)}
-            placeholder="Account context, budgets, or outreach notes"
-          />
-        </div>
-      </div>
-
-      <SheetFooter className="flex-row justify-end gap-2 border-t pt-4">
+      <SheetFooter className="flex-row justify-end gap-2 border-t px-4 py-3">
         <Button
           type="button"
           variant="outline"
@@ -645,7 +669,7 @@ export function BrandsView() {
                 <TableHead>Industry / Region</TableHead>
                 <TableHead>Last interaction</TableHead>
                 <TableHead>Email template</TableHead>
-                <TableHead className="w-[152px] text-right">Actions</TableHead>
+                <TableHead className="w-[184px] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -716,6 +740,29 @@ export function BrandsView() {
                     <TableCell className="text-right">
                       <TooltipProvider>
                         <div className="flex items-center justify-end gap-1">
+                          {brand.contactEmail ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8"
+                                  onClick={() => {
+                                    void navigator.clipboard
+                                      .writeText(brand.contactEmail ?? "")
+                                      .then(
+                                        () => toast.success("Email copied."),
+                                        () => toast.error("Could not copy email."),
+                                      );
+                                  }}
+                                  aria-label={`Copy email for ${brand.name}`}
+                                >
+                                  <Copy className="size-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Copy email</TooltipContent>
+                            </Tooltip>
+                          ) : null}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button

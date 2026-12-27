@@ -908,7 +908,7 @@ export function TasksView() {
     return (
       <WorkspaceAuthGate
         returnTo="/tasks"
-        description="Sign in with WorkOS AuthKit to manage campaign and deal tasks."
+        description="Sign in to manage campaign and deal tasks."
       />
     );
   }

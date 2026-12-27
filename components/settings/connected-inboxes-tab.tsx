@@ -45,12 +45,12 @@ const PROVIDERS: readonly ProviderMeta[] = [
   {
     slug: "gmail",
     label: "Gmail",
-    description: "Connect a Google Workspace or Gmail inbox via Composio OAuth.",
+    description: "Connect a Google Workspace or Gmail inbox to send outreach directly.",
   },
   {
     slug: "outlook",
     label: "Outlook",
-    description: "Connect a Microsoft 365 or Outlook inbox via Composio OAuth.",
+    description: "Connect a Microsoft 365 or Outlook inbox to send outreach directly.",
   },
 ];
 
@@ -110,7 +110,7 @@ export function ConnectedInboxesTab() {
     setConnectingProvider(provider);
     setServiceUnavailable(false);
     try {
-      const callbackUrl = `${window.location.origin}/templates?tab=inboxes`;
+      const callbackUrl = `${window.location.origin}/settings?tab=inboxes`;
       const result = await connectEmailAccount({
         provider,
         callbackUrl,
@@ -193,8 +193,8 @@ export function ConnectedInboxesTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
-          Connect your personal Gmail or Outlook inbox with Composio for
-          outreach workflows.
+          Connect your personal Gmail or Outlook inbox to send outreach directly
+          from your workspace.
         </p>
         <Button
           variant="outline"

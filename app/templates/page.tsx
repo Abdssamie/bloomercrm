@@ -16,7 +16,7 @@ export default function TemplatesPage() {
   return (
     <BaseLayout
       title="Templates"
-      description="Email templates, invoice and contract templates, and connected inboxes"
+      description="Email templates, drafts, and invoice or contract templates"
     >
       <Suspense fallback={<TemplatesFallback />}>
         <TemplatesView />
