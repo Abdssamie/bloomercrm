@@ -23,7 +23,7 @@ import {
   SignalMedium,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { WorkspaceAuthGate } from "@/components/crm/empty-state";
 import { StatusBadge } from "@/components/crm/status-badge";
@@ -97,9 +97,26 @@ function PriorityIndicator({ priority }: { priority: TaskPriority }) {
   );
 }
 
+function subscribeOrigin() {
+  return () => {};
+}
+
+function getClientOrigin(): string {
+  return window.location.origin;
+}
+
+function getServerOrigin(): string {
+  return "";
+}
+
 export function CampaignDetailView({ campaignId }: { campaignId: string }) {
   const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
   const { activeWorkspaceId, isLoading: isWorkspaceLoading } = useWorkspace();
+  const origin = useSyncExternalStore(
+    subscribeOrigin,
+    getClientOrigin,
+    getServerOrigin,
+  );
 
   const enablePortal = useMutation(api.campaigns.enablePortal);
   const disablePortal = useMutation(api.campaigns.disablePortal);
@@ -165,6 +182,11 @@ export function CampaignDetailView({ campaignId }: { campaignId: string }) {
     campaign.portalSlug && campaign.portalToken
       ? `/portal/${encodeURIComponent(campaign.portalSlug)}?token=${encodeURIComponent(campaign.portalToken)}`
       : null;
+  const portalDisplayUrl = portalRelativeUrl
+    ? origin
+      ? `${origin}${portalRelativeUrl}`
+      : portalRelativeUrl
+    : null;
 
   const utilizationBarWidth = Math.min(Math.max(rollups.budgetUtilizationPct, 0), 100);
   const isOverBudget =
@@ -586,12 +608,12 @@ export function CampaignDetailView({ campaignId }: { campaignId: string }) {
               </div>
             </div>
 
-            {portalEnabled && portalRelativeUrl ? (
+            {portalEnabled && portalDisplayUrl ? (
               <div className="flex items-center gap-2">
                 <Input
                   readOnly
-                  value={portalRelativeUrl}
-                  aria-label="Shareable brand shortlist portal path"
+                  value={portalDisplayUrl}
+                  aria-label="Shareable brand shortlist portal URL"
                   className="font-mono text-xs"
                 />
               </div>
@@ -644,7 +666,12 @@ export function CampaignDetailView({ campaignId }: { campaignId: string }) {
                     {deals.map((deal) => (
                       <TableRow key={deal._id}>
                         <TableCell className="min-w-[190px] align-top">
-                          <div className="font-medium">{deal.name}</div>
+                          <Link
+                            href="/deals"
+                            className="font-medium underline-offset-4 hover:underline"
+                          >
+                            {deal.name}
+                          </Link>
                           {deal.deliverablesSummary ? (
                             <div className="text-muted-foreground line-clamp-1 max-w-[240px] text-xs">
                               {deal.deliverablesSummary}

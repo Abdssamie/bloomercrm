@@ -55,7 +55,7 @@ export function NavUser() {
             tooltip="Sign in"
             className="cursor-pointer"
           >
-            <Link href="/sign-in">
+            <Link href="/sign-in" aria-label="Sign in">
               <div className="bg-sidebar-accent text-sidebar-accent-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
                 <LogIn className="size-4" />
               </div>
@@ -72,13 +72,18 @@ export function NavUser() {
     );
   }
 
+  const workosName = [user?.firstName, user?.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const syncedName =
+    syncedUser?.name && syncedUser.name !== "Team Member"
+      ? syncedUser.name
+      : "";
   const displayName =
-    syncedUser?.name ||
-    [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
-    user?.email ||
-    "Account";
-  const email = syncedUser?.email ?? user?.email ?? "Loading session";
-  const avatarUrl = syncedUser?.avatarUrl ?? user?.profilePictureUrl ?? "";
+    syncedName || workosName || syncedUser?.email || user?.email || "Account";
+  const email = syncedUser?.email || user?.email || "Loading session";
+  const avatarUrl = syncedUser?.avatarUrl || user?.profilePictureUrl || "";
   const initials = getInitials(displayName);
 
   return (
@@ -89,6 +94,7 @@ export function NavUser() {
             <SidebarMenuButton
               size="lg"
               tooltip={displayName}
+              aria-label={`Account menu for ${displayName}`}
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
             >
               <Avatar className="size-8 shrink-0 rounded-lg">

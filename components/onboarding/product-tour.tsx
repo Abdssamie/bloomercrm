@@ -1,5 +1,6 @@
 "use client";
 
+import { useConvexAuth } from "convex/react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -19,8 +20,10 @@ import {
 } from "react-joyride";
 import { PRODUCT_TOUR_STEPS } from "@/components/onboarding/tour-steps";
 import { TourTooltip } from "@/components/onboarding/tour-tooltip";
+import { useWorkspace } from "@/components/workspace-context";
 
 const TOUR_STORAGE_KEY = "bloomshine:product-tour-completed:v1";
+const TOUR_PENDING_KEY = "bloomshine:product-tour-pending:v1";
 const TOUR_STORAGE_EVENT = "bloomshine:product-tour-change";
 
 interface ProductTourContextValue {
@@ -64,6 +67,18 @@ function getServerTourCompleted(): boolean {
   return false;
 }
 
+function getStoredTourPending(): boolean {
+  try {
+    return window.sessionStorage.getItem(TOUR_PENDING_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function getServerTourPending(): boolean {
+  return false;
+}
+
 function persistTourCompleted() {
   try {
     window.localStorage.setItem(TOUR_STORAGE_KEY, "true");
@@ -73,9 +88,25 @@ function persistTourCompleted() {
   window.dispatchEvent(new Event(TOUR_STORAGE_EVENT));
 }
 
+function setPendingTour(pending: boolean) {
+  try {
+    if (pending) {
+      window.sessionStorage.setItem(TOUR_PENDING_KEY, "true");
+    } else {
+      window.sessionStorage.removeItem(TOUR_PENDING_KEY);
+    }
+  } catch {
+    // Ignore storage quota/privacy mode failures.
+  }
+  window.dispatchEvent(new Event(TOUR_STORAGE_EVENT));
+}
+
 export function ProductTourProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { isAuthenticated } = useConvexAuth();
+  const { activeWorkspaceId, isLoading: isWorkspaceLoading } = useWorkspace();
+
   const isMounted = useSyncExternalStore(
     subscribeNoop,
     getClientMounted,
@@ -86,29 +117,65 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
     getStoredTourCompleted,
     getServerTourCompleted,
   );
+  const isPendingTour = useSyncExternalStore(
+    subscribeTourStorage,
+    getStoredTourPending,
+    getServerTourPending,
+  );
 
-  const [run, setRun] = useState(false);
+  const [manualRun, setManualRun] = useState(false);
   const [runId, setRunId] = useState(0);
+
+  const shouldAutoStart =
+    isMounted &&
+    isAuthenticated &&
+    !isWorkspaceLoading &&
+    Boolean(activeWorkspaceId) &&
+    pathname === "/" &&
+    !hasCompletedTour;
+
+  const shouldRunPending =
+    isMounted &&
+    isAuthenticated &&
+    !isWorkspaceLoading &&
+    Boolean(activeWorkspaceId) &&
+    pathname === "/" &&
+    isPendingTour;
+
+  const isTourRunning = isMounted && (manualRun || shouldRunPending || shouldAutoStart);
 
   const startTour = useCallback(() => {
     if (pathname !== "/") {
+      setPendingTour(true);
       router.push("/");
+      return;
     }
+    setPendingTour(false);
     setRunId((current) => current + 1);
-    setRun(true);
+    setManualRun(true);
   }, [pathname, router]);
 
   const stopTour = useCallback(() => {
-    setRun(false);
+    setPendingTour(false);
+    setManualRun(false);
   }, []);
 
   const handleEvent = useCallback((data: EventData, controls: Controls) => {
+    if (data.type === EVENTS.TOUR_START) {
+      if (getStoredTourPending()) {
+        setManualRun(true);
+        setPendingTour(false);
+      }
+      return;
+    }
+
     if (data.type === EVENTS.TARGET_NOT_FOUND) {
       if (data.index < PRODUCT_TOUR_STEPS.length - 1) {
         controls.next();
       } else {
         persistTourCompleted();
-        setRun(false);
+        setPendingTour(false);
+        setManualRun(false);
       }
       return;
     }
@@ -119,27 +186,28 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
       data.status === STATUS.SKIPPED
     ) {
       persistTourCompleted();
-      setRun(false);
+      setPendingTour(false);
+      setManualRun(false);
     }
   }, []);
 
   const value = useMemo<ProductTourContextValue>(
     () => ({
       hasCompletedTour,
-      isTourRunning: run,
+      isTourRunning,
       startTour,
       stopTour,
     }),
-    [hasCompletedTour, run, startTour, stopTour],
+    [hasCompletedTour, isTourRunning, startTour, stopTour],
   );
 
   return (
     <ProductTourContext.Provider value={value}>
       {children}
-      {isMounted && run ? (
+      {isTourRunning ? (
         <Joyride
           key={runId}
-          run={run}
+          run={isTourRunning}
           continuous
           scrollToFirstStep
           steps={PRODUCT_TOUR_STEPS}

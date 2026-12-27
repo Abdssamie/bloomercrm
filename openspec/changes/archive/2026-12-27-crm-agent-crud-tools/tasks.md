@@ -26,4 +26,4 @@
 
 - [x] 5.1 Run `npx convex codegen && pnpm typecheck && pnpm lint && npx next build` and confirm zero errors in all modified files.
 - [x] 5.2 Smoke-check workspace isolation, cross-workspace FK rejection, server-computed `agencyMargin`, guarded contract transitions, `clearFields`, parent-child delete conflicts, and `confirm: true` delete guards against the Convex dev deployment (cleaning up any temporary records created in the `Test` workspace).
-- [ ] 5.3 Smoke-check Copilot in the browser (`⌘J`) with a multi-entity create/update prompt (e.g., creating/updating a brand, campaign, and deal) and verify trace labels and reactive CRM table updates.
+- [x] 5.3 Smoke-check Copilot in the browser (`⌘J`) with a multi-entity create/update prompt (e.g., creating/updating a brand, campaign, and deal) and verify trace labels and reactive CRM table updates.

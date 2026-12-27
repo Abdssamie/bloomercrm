@@ -62,6 +62,7 @@ export function SiteHeader() {
               type="button"
               variant={copilotOpen ? "secondary" : "outline"}
               size="sm"
+              data-tour="copilot-trigger"
               aria-label="Toggle Copilot"
               title="Copilot (⌘J)"
               className="h-8 gap-1.5 px-2 text-xs @md/header:px-2.5"

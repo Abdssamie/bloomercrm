@@ -25,5 +25,5 @@
 ## 5. Verification & Build Break Log
 
 - [x] 5.1 Run `npx convex codegen && pnpm typecheck && pnpm lint && npx next build` and confirm zero errors or warnings.
-- [ ] 5.2 Smoke-check auth/tenant isolation on `crmAgent` threads, verify live streaming replies with CRM tool calls and Supermemory recall, confirm Treg fallback when `TREG_TOKEN` is unset, and audit UI copy for zero API-key or server references.
+- [x] 5.2 Smoke-check auth/tenant isolation on `crmAgent` threads, verify live streaming replies with CRM tool calls and Supermemory recall, confirm Treg fallback when `TREG_TOKEN` is unset, and audit UI copy for zero API-key or server references.
 - [x] 5.3 Update `hackathon.md` from checked-in evidence (adding `@convex-dev/agent` to `Components`, `supermemory` and `treg` to `Partner stack`, and `gemini-2.5-flash` to `AI models`) and pass the redaction scan.

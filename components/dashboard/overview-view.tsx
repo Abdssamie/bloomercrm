@@ -8,7 +8,6 @@ import {
   CheckSquare,
   Compass,
   Database,
-  FileWarning,
   FlaskConical,
   Handshake,
   Megaphone,
@@ -236,6 +235,14 @@ function BarDistributionCard({
   emptyMessage: string;
 }) {
   const { data, config, total } = buildChartSeries(entries);
+  const maxCount = Math.max(
+    1,
+    ...data.map((entry) => (typeof entry.count === "number" ? entry.count : 0)),
+  );
+  const yTicks =
+    maxCount <= 6
+      ? Array.from({ length: maxCount + 1 }, (_, index) => index)
+      : undefined;
 
   return (
     <Card className="flex flex-col">
@@ -264,6 +271,8 @@ function BarDistributionCard({
               />
               <YAxis
                 allowDecimals={false}
+                domain={[0, maxCount]}
+                ticks={yTicks}
                 tickLine={false}
                 axisLine={false}
                 width={28}
@@ -301,8 +310,8 @@ function OverviewSkeleton() {
           </Card>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-3 @lg/main:grid-cols-3 @4xl/main:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, index) => (
+      <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
           <Skeleton key={index} className="h-16 w-full rounded-lg" />
         ))}
       </div>
@@ -419,13 +428,6 @@ export function OverviewView() {
       value: kpis.openTasks,
       href: "/tasks",
       icon: CheckSquare,
-    },
-    {
-      label: "Overdue Invoices",
-      value: kpis.overdueInvoices,
-      href: "/deals",
-      icon: FileWarning,
-      highlightDestructive: kpis.overdueInvoices > 0,
     },
   ];
 
@@ -581,7 +583,7 @@ export function OverviewView() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 @lg/main:grid-cols-3 @4xl/main:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
         {secondaryStats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -594,21 +596,11 @@ export function OverviewView() {
                 <p className="text-muted-foreground truncate text-xs">
                   {stat.label}
                 </p>
-                <p
-                  className={`font-mono text-xl font-semibold tabular-nums ${
-                    stat.highlightDestructive ? "text-destructive" : ""
-                  }`}
-                >
+                <p className="font-mono text-xl font-semibold tabular-nums">
                   {stat.value.toLocaleString()}
                 </p>
               </div>
-              <Icon
-                className={`size-4 shrink-0 ${
-                  stat.highlightDestructive
-                    ? "text-destructive"
-                    : "text-muted-foreground"
-                }`}
-              />
+              <Icon className="text-muted-foreground size-4 shrink-0" />
             </Link>
           );
         })}
@@ -667,9 +659,10 @@ export function OverviewView() {
             ) : (
               <div className="divide-y">
                 {recentDeals.map((deal) => (
-                  <div
+                  <Link
                     key={deal._id}
-                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    href="/deals"
+                    className="hover:bg-muted/50 -mx-2 flex flex-col gap-2 rounded-md px-2 py-3 transition-colors first:pt-2 last:pb-2 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="truncate text-sm font-medium">{deal.name}</p>
@@ -684,7 +677,7 @@ export function OverviewView() {
                       </span>
                       <StatusBadge value={deal.workflowStatus} />
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
@@ -714,9 +707,10 @@ export function OverviewView() {
             ) : (
               <div className="divide-y">
                 {upcomingTasks.map((task) => (
-                  <div
+                  <Link
                     key={task._id}
-                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    href="/tasks"
+                    className="hover:bg-muted/50 -mx-2 flex flex-col gap-2 rounded-md px-2 py-3 transition-colors first:pt-2 last:pb-2 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="truncate text-sm font-medium">
@@ -733,7 +727,7 @@ export function OverviewView() {
                       </Badge>
                       <StatusBadge value={task.status} />
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}

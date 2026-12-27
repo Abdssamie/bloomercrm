@@ -57,6 +57,84 @@ export const DEFAULT_INVOICE_TEMPLATE: DocumentTemplateSource = {
   cssSource: BASE_STYLES,
 };
 
+export const DEFAULT_CREATOR_CONTRACT_TEMPLATE: DocumentTemplateSource = {
+  htmlSource: `<h1>{{contract.title}}</h1>
+<p class="muted">Version {{contract.version}}</p>
+
+<h2>Parties</h2>
+<table>
+  <tr><th>Brand</th><td>{{brand.name}}</td></tr>
+  <tr><th>Creator</th><td>{{creator.legalName}}</td></tr>
+  <tr><th>Campaign</th><td>{{campaign.title}}</td></tr>
+</table>
+
+<h2>Commercial Terms</h2>
+<table>
+  <tr><th>Creator Payout</th><td>{{totals.creatorPayout}}</td></tr>
+  <tr><th>Payment Terms</th><td>{{deal.paymentTerms}}</td></tr>
+</table>
+
+<h2>Deliverables</h2>
+<p>{{text.deliverables}}</p>
+
+<h2>Usage Rights</h2>
+<p>{{text.usageRights}}</p>
+
+<h2>Exclusivity</h2>
+<p>{{text.exclusivity}}</p>
+
+<h2>Revision Policy</h2>
+<p>{{text.revisionPolicy}}</p>
+
+<div class="signature">Creator signature</div>`,
+  cssSource: BASE_STYLES,
+};
+
+export const DEFAULT_BRAND_CONTRACT_TEMPLATE: DocumentTemplateSource = {
+  htmlSource: `<h1>{{contract.title}}</h1>
+<p class="muted">Version {{contract.version}}</p>
+
+<h2>Parties</h2>
+<table>
+  <tr><th>Brand</th><td>{{brand.name}}</td></tr>
+  <tr><th>Creator</th><td>{{creator.legalName}}</td></tr>
+  <tr><th>Campaign</th><td>{{campaign.title}}</td></tr>
+</table>
+
+<h2>Commercial Terms</h2>
+<table>
+  <tr><th>Brand Price</th><td>{{totals.brandPrice}}</td></tr>
+  <tr><th>Payment Terms</th><td>{{deal.paymentTerms}}</td></tr>
+</table>
+
+<h2>Deliverables</h2>
+<p>{{text.deliverables}}</p>
+
+<h2>Usage Rights</h2>
+<p>{{text.usageRights}}</p>
+
+<h2>Exclusivity</h2>
+<p>{{text.exclusivity}}</p>
+
+<h2>Revision Policy</h2>
+<p>{{text.revisionPolicy}}</p>
+
+<div class="signature">Brand signature</div>`,
+  cssSource: BASE_STYLES,
+};
+
+export function getDefaultContractTemplate(
+  signerType?: "creator" | "brand",
+): DocumentTemplateSource {
+  if (signerType === "creator") {
+    return DEFAULT_CREATOR_CONTRACT_TEMPLATE;
+  }
+  if (signerType === "brand") {
+    return DEFAULT_BRAND_CONTRACT_TEMPLATE;
+  }
+  return DEFAULT_CONTRACT_TEMPLATE;
+}
+
 export const DEFAULT_CONTRACT_TEMPLATE: DocumentTemplateSource = {
   htmlSource: `<h1>{{contract.title}}</h1>
 <p class="muted">Version {{contract.version}}</p>
@@ -318,6 +396,7 @@ export interface ContractRenderContext {
     version?: string;
     signerName?: string;
     signerEmail?: string;
+    signerType?: "creator" | "brand";
   };
   deal?: {
     name?: string;
@@ -449,7 +528,7 @@ export function renderContractHtml(
 ): string {
   const active = template?.htmlSource.trim()
     ? template
-    : DEFAULT_CONTRACT_TEMPLATE;
+    : getDefaultContractTemplate(context.contract.signerType);
   return renderDocumentTemplate(
     active.htmlSource,
     buildContractVariables(context),

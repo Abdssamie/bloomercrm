@@ -16,5 +16,5 @@
 ## 4. Verification & Build Break Log
 
 - [x] 4.1 Run `npx convex codegen && pnpm typecheck && pnpm lint && npx next build` and confirm zero errors or warnings.
-- [ ] 4.2 Smoke-check cross-workspace crawl access denial, `mapSite` / `extractStructuredPage` / `startSiteCrawl` tool execution inside the Copilot drawer, reactive progress updates, and zero API-key or server references in UI copy.
+- [x] 4.2 Smoke-check cross-workspace crawl access denial, `mapSite` / `extractStructuredPage` / `startSiteCrawl` tool execution inside the Copilot drawer, reactive progress updates, and zero API-key or server references in UI copy.
 - [x] 4.3 Update `hackathon.md` Firecrawl partner evidence and working-tree/commit entry once implemented, passing the redaction scan.

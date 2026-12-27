@@ -21,6 +21,7 @@ import {
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import { CopilotMarkdown } from "@/components/ai/copilot-markdown";
 import { CrawlProgressStrip } from "@/components/ai/crawl-progress-strip";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -347,7 +348,7 @@ function extractToolParts(message: UIMessage): ToolPartView[] {
 
 function formatShortDate(timestamp: number): string {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
     }).format(new Date(timestamp));
@@ -460,9 +461,13 @@ function ThreadMessages({
                   >
                     <BubbleContent>
                       {text ? (
-                        <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                          {text}
-                        </div>
+                        isUser ? (
+                          <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+                            {text}
+                          </div>
+                        ) : (
+                          <CopilotMarkdown content={text} />
+                        )
                       ) : (
                         <div className="text-muted-foreground flex items-center gap-2 text-xs">
                           <Loader2 className="size-3.5 animate-spin" />
@@ -1303,14 +1308,14 @@ function CopilotPanelBody({
             )}
           </div>
 
-          <div className="border-border shrink-0 border-t">
+          <div className="border-border shrink-0 border-t p-3">
             <form
               onSubmit={(event) => {
                 event.preventDefault();
                 void handleSubmit();
               }}
             >
-              <InputGroup className="rounded-none border-0 bg-transparent focus-within:border-transparent focus-within:ring-0 dark:bg-transparent">
+              <InputGroup className="bg-card border-foreground/20 focus-within:border-ring focus-within:ring-ring/30 dark:bg-muted/40 dark:border-border rounded-lg border shadow-xs focus-within:ring-2">
                 <InputGroupTextarea
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
@@ -1323,9 +1328,9 @@ function CopilotPanelBody({
                   placeholder="Ask about campaigns, deals, creators, or update records..."
                   disabled={!activeWorkspaceId || isSending}
                   rows={2}
-                  className="px-4 pt-3 pb-1.5"
+                  className="px-3 pt-2.5 pb-1.5"
                 />
-                <InputGroupAddon align="block-end" className="px-4 pt-1 pb-3">
+                <InputGroupAddon align="block-end" className="px-3 pt-1 pb-2.5">
                   <span className="text-muted-foreground text-[11px]">
                     Enter to send, Shift+Enter for new line
                   </span>

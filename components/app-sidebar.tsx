@@ -30,22 +30,42 @@ const NAV_GROUPS: { label: string; items: NavMainItem[] }[] = [
     label: "Workspace",
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
-      { title: "Brands", url: "/brands", icon: Building2 },
+      {
+        title: "Brands",
+        url: "/brands",
+        icon: Building2,
+        dataTour: "nav-brands",
+      },
       {
         title: "Campaigns",
         url: "/campaigns",
         icon: Megaphone,
         dataTour: "nav-campaigns",
       },
-      { title: "Creators", url: "/creators", icon: Users },
+      {
+        title: "Creators",
+        url: "/creators",
+        icon: Users,
+        dataTour: "nav-creators",
+      },
     ],
   },
   {
     label: "Operations",
     items: [
       { title: "Deals", url: "/deals", icon: Handshake, dataTour: "nav-deals" },
-      { title: "Contracts", url: "/contracts", icon: FileText },
-      { title: "Tasks", url: "/tasks", icon: CheckSquare },
+      {
+        title: "Contracts",
+        url: "/contracts",
+        icon: FileText,
+        dataTour: "nav-contracts",
+      },
+      {
+        title: "Tasks",
+        url: "/tasks",
+        icon: CheckSquare,
+        dataTour: "nav-tasks",
+      },
     ],
   },
   {
@@ -57,8 +77,18 @@ const NAV_GROUPS: { label: string; items: NavMainItem[] }[] = [
         icon: Mail,
         dataTour: "nav-templates",
       },
-      { title: "Email Drafts", url: "/templates?tab=drafts", icon: Send },
-      { title: "Settings", url: "/settings", icon: Settings },
+      {
+        title: "Email Drafts",
+        url: "/templates?tab=drafts",
+        icon: Send,
+        dataTour: "nav-drafts",
+      },
+      {
+        title: "Settings",
+        url: "/settings",
+        icon: Settings,
+        dataTour: "nav-settings",
+      },
     ],
   },
 ];

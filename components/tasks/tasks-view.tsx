@@ -9,6 +9,7 @@ import {
   CheckSquare,
   Circle,
   Clock,
+  GripVertical,
   Handshake,
   LayoutGrid,
   List,
@@ -232,7 +233,7 @@ function TaskFormBody({
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
         <div className="space-y-2">
-          <Label htmlFor="task-title">Title</Label>
+          <Label htmlFor="task-title">Title *</Label>
           <Input
             id="task-title"
             value={title}
@@ -538,31 +539,41 @@ function ReuiTaskCardContent({
   onEdit,
   onDelete,
 }: ReuiTaskCardContentProps) {
-  const handleCardKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (isOverlay || !onEdit) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onEdit();
-    }
-  };
-
   return (
     <Frame variant="ghost" spacing="xs" className="p-0">
       <FramePanel
-        role={!isOverlay && onEdit ? "button" : undefined}
-        tabIndex={!isOverlay && onEdit ? 0 : undefined}
-        onClick={!isOverlay && onEdit ? onEdit : undefined}
-        onKeyDown={handleCardKeyDown}
         className={
           isOverlay
             ? "border-primary/40 space-y-2.5 p-3 shadow-lg"
-            : "hover:border-primary/40 focus-visible:ring-ring/50 space-y-2.5 p-3 text-left transition-all hover:shadow-xs focus-visible:ring-2 focus-visible:outline-none"
+            : "hover:border-primary/40 space-y-2.5 p-3 text-left transition-all hover:shadow-xs"
         }
       >
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 text-sm leading-snug font-medium">
-            {task.title}
-          </p>
+          <div className="flex min-w-0 flex-1 items-start gap-1.5">
+            {isOverlay ? (
+              <GripVertical className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
+            ) : (
+              <KanbanItemHandle
+                aria-label={`Drag ${task.title}`}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -ml-1 mt-0.5 inline-flex size-5 shrink-0 cursor-grab items-center justify-center rounded focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing"
+              >
+                <GripVertical className="size-3.5" aria-hidden="true" />
+              </KanbanItemHandle>
+            )}
+            {!isOverlay && onEdit ? (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="hover:text-primary focus-visible:ring-ring/50 min-w-0 flex-1 rounded text-left text-sm leading-snug font-medium focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {task.title}
+              </button>
+            ) : (
+              <p className="min-w-0 flex-1 text-sm leading-snug font-medium">
+                {task.title}
+              </p>
+            )}
+          </div>
           {!isOverlay && onMoveStatus && onEdit && onDelete ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -571,16 +582,11 @@ function ReuiTaskCardContent({
                   size="icon"
                   className="text-muted-foreground hover:text-foreground -mt-0.5 -mr-1 size-6 shrink-0"
                   aria-label={`Actions for ${task.title}`}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => event.stopPropagation()}
                 >
                   <MoreHorizontal className="size-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                onClick={(event) => event.stopPropagation()}
-              >
+              <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Move to</DropdownMenuLabel>
                 {TASK_STATUSES.map((target) => (
                   <DropdownMenuItem
@@ -941,8 +947,8 @@ export function TasksView() {
   return (
     <TooltipProvider delayDuration={200}>
     <div className="space-y-4 px-4 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"
             value={viewMode}
@@ -971,13 +977,13 @@ export function TasksView() {
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search tasks..."
-              className="h-9 w-[180px] pl-8 text-sm"
+              className="h-9 w-[155px] pl-8 text-sm"
               aria-label="Search tasks"
             />
           </div>
 
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="h-9 w-[145px]" aria-label="Filter by priority">
+            <SelectTrigger className="h-9 w-[132px]" aria-label="Filter by priority">
               <SelectValue placeholder="All priorities" />
             </SelectTrigger>
             <SelectContent>
@@ -992,7 +998,7 @@ export function TasksView() {
 
           {viewMode === "list" ? (
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-[150px]">
+              <SelectTrigger className="h-9 w-[130px]" aria-label="Filter by status">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -1007,7 +1013,10 @@ export function TasksView() {
           ) : null}
 
           <Select value={campaignFilter} onValueChange={setCampaignFilter}>
-            <SelectTrigger className="h-9 w-[180px]">
+            <SelectTrigger
+              className="h-9 w-[145px] overflow-hidden [&>span]:truncate"
+              aria-label="Filter by campaign"
+            >
               <SelectValue placeholder="All campaigns" />
             </SelectTrigger>
             <SelectContent>
@@ -1021,7 +1030,10 @@ export function TasksView() {
           </Select>
 
           <Select value={dealFilter} onValueChange={setDealFilter}>
-            <SelectTrigger className="h-9 w-[180px]">
+            <SelectTrigger
+              className="h-9 w-[145px] overflow-hidden [&>span]:truncate"
+              aria-label="Filter by deal"
+            >
               <SelectValue placeholder="All deals" />
             </SelectTrigger>
             <SelectContent>
@@ -1041,7 +1053,7 @@ export function TasksView() {
           ) : null}
         </div>
 
-        <Button onClick={() => openCreateSheet()}>
+        <Button className="shrink-0" onClick={() => openCreateSheet()}>
           <Plus className="size-4" />
           New task
         </Button>
@@ -1147,32 +1159,30 @@ export function TasksView() {
                             optimisticStatuses[task._id] ?? task.status;
                           return (
                             <KanbanItem key={task._id} value={task._id}>
-                              <KanbanItemHandle className="block w-full cursor-grab active:cursor-grabbing">
-                                <ReuiTaskCardContent
-                                  task={task}
-                                  effectiveStatus={effectiveStatus}
-                                  assigneeName={
-                                    task.assigneeUserId
-                                      ? memberMap.get(task.assigneeUserId)
-                                      : undefined
-                                  }
-                                  campaignTitle={
-                                    task.campaignId
-                                      ? campaignMap.get(task.campaignId)
-                                      : undefined
-                                  }
-                                  dealName={
-                                    task.dealId
-                                      ? dealMap.get(task.dealId)
-                                      : undefined
-                                  }
-                                  onMoveStatus={(target) => {
-                                    void handleStatusMove(task, target);
-                                  }}
-                                  onEdit={() => openEditSheet(task)}
-                                  onDelete={() => setDeletingTask(task)}
-                                />
-                              </KanbanItemHandle>
+                              <ReuiTaskCardContent
+                                task={task}
+                                effectiveStatus={effectiveStatus}
+                                assigneeName={
+                                  task.assigneeUserId
+                                    ? memberMap.get(task.assigneeUserId)
+                                    : undefined
+                                }
+                                campaignTitle={
+                                  task.campaignId
+                                    ? campaignMap.get(task.campaignId)
+                                    : undefined
+                                }
+                                dealName={
+                                  task.dealId
+                                    ? dealMap.get(task.dealId)
+                                    : undefined
+                                }
+                                onMoveStatus={(target) => {
+                                  void handleStatusMove(task, target);
+                                }}
+                                onEdit={() => openEditSheet(task)}
+                                onDelete={() => setDeletingTask(task)}
+                              />
                             </KanbanItem>
                           );
                         })
@@ -1253,7 +1263,10 @@ export function TasksView() {
                           void handleStatusMove(task, value as TaskStatus);
                         }}
                       >
-                        <SelectTrigger className="h-8 w-[140px]">
+                        <SelectTrigger
+                          className="h-8 w-[140px]"
+                          aria-label={`Status for ${task.title}`}
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

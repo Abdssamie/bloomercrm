@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { CurrencySelect } from "@/components/crm/currency-select";
 import { ConnectedInboxesTab } from "@/components/settings/connected-inboxes-tab";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -380,7 +381,11 @@ export function SettingsView() {
                 <Badge variant={syncedUser ? "outline" : "secondary"}>
                   {syncedUser ? "Account connected" : "Setup pending"}
                 </Badge>
-                {role ? <Badge variant="outline">Role: {role}</Badge> : null}
+                {role ? (
+                  <Badge variant="outline">
+                    Role: {formatEnumLabel(role)}
+                  </Badge>
+                ) : null}
               </div>
 
               <Separator />
@@ -392,14 +397,14 @@ export function SettingsView() {
                   </dt>
                   <dd className="font-mono text-xs">{user.id}</dd>
                 </div>
-                <div>
-                  <dt className="text-muted-foreground text-xs">
-                    Organization ID
-                  </dt>
-                  <dd className="font-mono text-xs">
-                    {organizationId ?? "None"}
-                  </dd>
-                </div>
+                {organizationId ? (
+                  <div>
+                    <dt className="text-muted-foreground text-xs">
+                      Organization ID
+                    </dt>
+                    <dd className="font-mono text-xs">{organizationId}</dd>
+                  </div>
+                ) : null}
               </dl>
             </CardContent>
             <CardFooter>
@@ -442,12 +447,13 @@ export function SettingsView() {
                   <Label htmlFor="settings-workspace-currency">
                     Default currency
                   </Label>
-                  <Input
+                  <CurrencySelect
                     id="settings-workspace-currency"
                     value={currencyValue}
-                    onChange={(event) => setCurrencyInput(event.target.value)}
+                    onValueChange={setCurrencyInput}
                     disabled={!canEditWorkspace || !activeWorkspace}
-                    maxLength={3}
+                    className="w-full"
+                    ariaLabel="Default currency"
                   />
                 </div>
                 {activeWorkspace ? (
@@ -456,7 +462,7 @@ export function SettingsView() {
                   </p>
                 ) : null}
               </CardContent>
-              <CardFooter>
+              <CardFooter className="pt-4">
                 <Button
                   type="submit"
                   disabled={!canEditWorkspace || !activeWorkspace || savingWorkspace}

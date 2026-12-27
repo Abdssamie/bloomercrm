@@ -8,7 +8,8 @@ import {
   RefreshCw,
   Unplug,
 } from "lucide-react";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api } from "@/convex/_generated/api";
-import { formatDate, getErrorMessage, safeExternalUrl } from "@/lib/format";
+import {
+  formatDate,
+  formatEnumLabel,
+  getErrorMessage,
+  safeExternalUrl,
+} from "@/lib/format";
 
 type EmailProvider = "gmail" | "outlook";
 
@@ -86,7 +92,37 @@ function connectionStatusVariant(
   }
 }
 
+function connectionStatusRank(status: string): number {
+  switch (status.toUpperCase()) {
+    case "ACTIVE":
+      return 4;
+    case "INITIALIZING":
+    case "INITIATED":
+      return 3;
+    case "EXPIRED":
+    case "FAILED":
+    case "REVOKED":
+      return 1;
+    default:
+      return 2;
+  }
+}
+
+function compareConnections(
+  a: { status: string; updatedAt: number },
+  b: { status: string; updatedAt: number },
+): number {
+  const rankDiff =
+    connectionStatusRank(b.status) - connectionStatusRank(a.status);
+  if (rankDiff !== 0) {
+    return rankDiff;
+  }
+  return b.updatedAt - a.updatedAt;
+}
+
 export function ConnectedInboxesTab() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated } = useConvexAuth();
   const connections = useQuery(
     api.composio.listEmailConnections,
@@ -94,7 +130,9 @@ export function ConnectedInboxesTab() {
   );
   const connectEmailAccount = useAction(api.composio.connectEmailAccount);
   const disconnectAccount = useAction(api.composio.disconnectAccount);
+  const syncConnection = useAction(api.composio.syncConnection);
   const syncUserConnections = useAction(api.composio.syncUserConnections);
+  const handledCallbackRef = useRef<string | null>(null);
 
   const [connectingProvider, setConnectingProvider] =
     useState<EmailProvider | null>(null);
@@ -105,6 +143,54 @@ export function ConnectedInboxesTab() {
     toolkitSlug: string;
   } | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+
+  const callbackStatus = searchParams.get("status");
+  const callbackAccountId = searchParams.get("connected_account_id");
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+    if (!callbackStatus && !callbackAccountId) {
+      return;
+    }
+    const callbackKey = `${callbackStatus ?? ""}|${callbackAccountId ?? ""}`;
+    if (handledCallbackRef.current === callbackKey) {
+      return;
+    }
+    handledCallbackRef.current = callbackKey;
+
+    void (async () => {
+      try {
+        if (callbackAccountId) {
+          await syncConnection({ connectedAccountId: callbackAccountId });
+        }
+        await syncUserConnections({ toolkitSlugs: ["gmail", "outlook"] });
+        if (callbackStatus?.toLowerCase() === "success") {
+          toast.success("Inbox connection synced.");
+        } else if (callbackStatus?.toLowerCase() === "failed") {
+          toast.error("Inbox connection could not be completed.");
+        }
+      } catch (error) {
+        const message = getErrorMessage(
+          error,
+          "Could not sync inbox connection status",
+        );
+        if (!isConfigurationError(message)) {
+          toast.error(message);
+        }
+      } finally {
+        router.replace("/settings?tab=inboxes", { scroll: false });
+      }
+    })();
+  }, [
+    isAuthenticated,
+    callbackStatus,
+    callbackAccountId,
+    syncConnection,
+    syncUserConnections,
+    router,
+  ]);
 
   const handleConnect = async (provider: EmailProvider) => {
     setConnectingProvider(provider);
@@ -189,6 +275,8 @@ export function ConnectedInboxesTab() {
     );
   }
 
+  const sortedConnections = [...connections].sort(compareConnections);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -229,13 +317,10 @@ export function ConnectedInboxesTab() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {PROVIDERS.map((provider) => {
-          const providerConnections = connections.filter(
+          const providerConnections = sortedConnections.filter(
             (item) => item.toolkitSlug === provider.slug,
           );
-          const activeConnection =
-            providerConnections.find(
-              (item) => item.status.toUpperCase() === "ACTIVE",
-            ) ?? providerConnections[0];
+          const activeConnection = providerConnections[0];
 
           return (
             <Card key={provider.slug}>
@@ -262,7 +347,7 @@ export function ConnectedInboxesTab() {
                     }
                   >
                     {activeConnection
-                      ? activeConnection.status
+                      ? formatEnumLabel(activeConnection.status.toLowerCase())
                       : "Not connected"}
                   </Badge>
                 </div>
@@ -281,7 +366,7 @@ export function ConnectedInboxesTab() {
                     </div>
                   </div>
                 ) : (
-                  <p>No {provider.label} account linked to your user yet.</p>
+                  <p>No {provider.label} account linked to your account yet.</p>
                 )}
               </CardContent>
               <CardFooter className="flex flex-wrap gap-2">
@@ -320,7 +405,7 @@ export function ConnectedInboxesTab() {
         })}
       </div>
 
-      {connections.length > 0 ? (
+      {sortedConnections.length > 1 ? (
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
@@ -333,14 +418,14 @@ export function ConnectedInboxesTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {connections.map((connection) => (
+              {sortedConnections.map((connection) => (
                 <TableRow key={connection.connectedAccountId}>
                   <TableCell className="font-medium capitalize">
                     {connection.toolkitSlug}
                   </TableCell>
                   <TableCell>
                     <Badge variant={connectionStatusVariant(connection.status)}>
-                      {connection.status}
+                      {formatEnumLabel(connection.status.toLowerCase())}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">

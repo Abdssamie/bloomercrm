@@ -1,6 +1,7 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   createContext,
@@ -66,10 +67,11 @@ function getServerStoredWorkspaceId(): string | null {
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
+  const { user: authUser } = useAuth();
   const entries = useQuery(api.workspaces.listMine, isAuthenticated ? {} : "skip");
   const syncCurrentUser = useMutation(api.workspaces.syncCurrentUser);
   const ensureDefault = useMutation(api.workspaces.ensureDefault);
-  const syncedRef = useRef(false);
+  const syncedKeyRef = useRef<string | null>(null);
 
   const storedId = useSyncExternalStore(
     subscribeStorage,
@@ -77,26 +79,44 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     getServerStoredWorkspaceId,
   );
 
+  const fallbackEmail = authUser?.email?.trim() || undefined;
+  const fallbackName =
+    [authUser?.firstName, authUser?.lastName].filter(Boolean).join(" ").trim() ||
+    undefined;
+  const fallbackAvatarUrl = authUser?.profilePictureUrl?.trim() || undefined;
+
   useEffect(() => {
     if (!isAuthenticated) {
-      syncedRef.current = false;
+      syncedKeyRef.current = null;
       return;
     }
-    if (syncedRef.current) {
+    const syncKey = `${fallbackEmail ?? ""}|${fallbackName ?? ""}|${fallbackAvatarUrl ?? ""}`;
+    if (syncedKeyRef.current === syncKey) {
       return;
     }
-    syncedRef.current = true;
+    syncedKeyRef.current = syncKey;
 
     void (async () => {
       try {
-        await syncCurrentUser({});
+        await syncCurrentUser({
+          email: fallbackEmail,
+          name: fallbackName,
+          avatarUrl: fallbackAvatarUrl,
+        });
         await ensureDefault({});
       } catch (error) {
-        syncedRef.current = false;
+        syncedKeyRef.current = null;
         console.error("Failed to sync authenticated session with Convex:", error);
       }
     })();
-  }, [isAuthenticated, syncCurrentUser, ensureDefault]);
+  }, [
+    isAuthenticated,
+    fallbackEmail,
+    fallbackName,
+    fallbackAvatarUrl,
+    syncCurrentUser,
+    ensureDefault,
+  ]);
 
   const setActiveWorkspaceId = useCallback((workspaceId: Id<"workspaces">) => {
     try {

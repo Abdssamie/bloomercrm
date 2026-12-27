@@ -100,10 +100,12 @@ const ColumnContext = createContext<{
 })
 
 const ItemContext = createContext<{
+  attributes: DraggableAttributes
   listeners: DraggableSyntheticListeners | undefined
   isDragging?: boolean
   disabled?: boolean
 }>({
+  attributes: {} as DraggableAttributes,
   listeners: undefined,
   isDragging: false,
   disabled: false,
@@ -693,6 +695,7 @@ function KanbanBoard({
 export interface KanbanColumnProps extends HTMLAttributes<HTMLDivElement> {
   value: string
   disabled?: boolean
+  sortable?: boolean
   asChild?: boolean
 }
 
@@ -701,6 +704,7 @@ function KanbanColumn({
   className,
   asChild = false,
   disabled,
+  sortable = true,
   children,
   ...props
 }: KanbanColumnProps) {
@@ -715,7 +719,7 @@ function KanbanColumn({
     isDragging: isSortableDragging,
   } = useSortable({
     id: value,
-    disabled: disabled || isOverlay,
+    disabled: disabled || !sortable || isOverlay,
     animateLayoutChanges,
   })
 
@@ -857,7 +861,12 @@ function KanbanItem({
   if (isOverlay) {
     return (
       <ItemContext.Provider
-        value={{ listeners: undefined, isDragging: true, disabled: false }}
+        value={{
+          attributes: {} as DraggableAttributes,
+          listeners: undefined,
+          isDragging: true,
+          disabled: false,
+        }}
       >
         <Comp
           data-slot="kanban-item"
@@ -874,7 +883,7 @@ function KanbanItem({
 
   return (
     <ItemContext.Provider
-      value={{ listeners, isDragging: isItemDragging, disabled }}
+      value={{ attributes, listeners, isDragging: isItemDragging, disabled }}
     >
       <Comp
         data-slot="kanban-item"
@@ -883,7 +892,6 @@ function KanbanItem({
         data-disabled={disabled}
         ref={setNodeRef}
         style={style}
-        {...attributes}
         className={cn(
           isSortableDragging && "z-50 opacity-50",
           disabled && "opacity-50",
@@ -909,7 +917,8 @@ function KanbanItemHandle({
   children,
   ...props
 }: KanbanItemHandleProps) {
-  const { listeners, isDragging, disabled } = useContext(ItemContext)
+  const { attributes, listeners, isDragging, disabled } =
+    useContext(ItemContext)
 
   const Comp = asChild ? Slot : "div"
 
@@ -918,6 +927,7 @@ function KanbanItemHandle({
       data-slot="kanban-item-handle"
       data-dragging={isDragging}
       data-disabled={disabled}
+      {...attributes}
       {...listeners}
       className={cn(
         cursor && (isDragging ? "cursor-grabbing!" : "cursor-grab!"),

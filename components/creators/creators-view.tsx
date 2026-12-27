@@ -600,7 +600,7 @@ function CreatorFormSheetContent({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="creator-country">Country</Label>
+                <Label htmlFor="creator-country">Country of residence</Label>
                 <Input
                   id="creator-country"
                   value={form.country}

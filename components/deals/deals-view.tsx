@@ -18,6 +18,7 @@ import {
   Loader2,
   Megaphone,
   MessageSquare,
+  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -49,6 +50,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -488,7 +496,10 @@ function DealFormSheetContent({
                     onValueChange={setCampaignId}
                     disabled={isEditing}
                   >
-                    <SelectTrigger id="deal-campaign" className="w-full">
+                    <SelectTrigger
+                      id="deal-campaign"
+                      className="w-full overflow-hidden [&>span]:truncate"
+                    >
                       <SelectValue placeholder="Select campaign" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1390,8 +1401,8 @@ export function DealsView() {
                     <KanbanColumn
                       key={columnStatus}
                       value={columnStatus}
-                      disabled
-                      className="w-[280px] shrink-0"
+                      sortable={false}
+                      className="w-[256px] shrink-0"
                     >
                       <Frame spacing="xs" className="min-h-[260px]">
                         <div className="flex items-center justify-between gap-2 px-2 py-1.5">
@@ -1576,12 +1587,12 @@ export function DealsView() {
                   <TableHead>Campaign / Brand</TableHead>
                   <TableHead>Creator</TableHead>
                   <TableHead>Workflow</TableHead>
-                  <TableHead>Shortlist</TableHead>
+                  <TableHead className="hidden xl:table-cell">Shortlist</TableHead>
                   <TableHead className="text-right">
-                    Price / Payout / Margin
+                    Price / Margin
                   </TableHead>
                   <TableHead>Invoice</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="w-[88px] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1599,21 +1610,24 @@ export function DealsView() {
 
                   return (
                     <TableRow key={deal._id}>
-                      <TableCell className="min-w-[180px] align-top">
-                        <div className="font-medium">{deal.name}</div>
+                      <TableCell className="max-w-[190px] align-top">
+                        <div className="truncate font-medium" title={deal.name}>
+                          {deal.name}
+                        </div>
                         {deal.deliverablesSummary ? (
-                          <div className="text-muted-foreground line-clamp-1 max-w-[240px] text-xs">
+                          <div className="text-muted-foreground line-clamp-1 text-xs">
                             {deal.deliverablesSummary}
                           </div>
                         ) : null}
                       </TableCell>
 
-                      <TableCell className="min-w-[170px] align-top">
-                        <div className="text-sm font-medium">
+                      <TableCell className="max-w-[170px] align-top">
+                        <div className="truncate text-sm font-medium">
                           {campaign ? (
                             <Link
                               href={`/campaigns/${campaign._id}`}
                               className="underline-offset-4 hover:underline"
+                              title={campaign.title}
                             >
                               {campaign.title}
                             </Link>
@@ -1621,16 +1635,16 @@ export function DealsView() {
                             "—"
                           )}
                         </div>
-                        <div className="text-muted-foreground text-xs">
+                        <div className="text-muted-foreground truncate text-xs">
                           {brand?.name ?? "—"}
                         </div>
                       </TableCell>
 
-                      <TableCell className="min-w-[130px] align-top text-sm">
+                      <TableCell className="max-w-[130px] truncate align-top text-sm">
                         {creator?.displayName ?? "—"}
                       </TableCell>
 
-                      <TableCell className="min-w-[165px] align-top">
+                      <TableCell className="w-[148px] align-top">
                         <Select
                           value={deal.workflowStatus}
                           onValueChange={(value) =>
@@ -1642,7 +1656,7 @@ export function DealsView() {
                           disabled={updatingWorkflowId === deal._id}
                         >
                           <SelectTrigger
-                            className="h-8 w-[155px] text-xs"
+                            className="h-8 w-[140px] text-xs"
                             aria-label={`Workflow status for ${deal.name}`}
                           >
                             <SelectValue />
@@ -1657,11 +1671,11 @@ export function DealsView() {
                         </Select>
                       </TableCell>
 
-                      <TableCell className="align-top">
+                      <TableCell className="hidden align-top whitespace-nowrap xl:table-cell">
                         <StatusBadge value={deal.shortlistStatus} />
                       </TableCell>
 
-                      <TableCell className="min-w-[160px] text-right align-top tabular-nums">
+                      <TableCell className="text-right align-top whitespace-nowrap tabular-nums">
                         <div className="text-sm font-medium">
                           {formatMoney(deal.brandPrice, currency)}
                         </div>
@@ -1673,7 +1687,7 @@ export function DealsView() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="min-w-[165px] align-top">
+                      <TableCell className="align-top whitespace-nowrap">
                         <div className="flex flex-col items-start gap-1">
                           <div className="flex items-center gap-1.5">
                             <StatusBadge value={deal.invoiceStatus} />
@@ -1716,24 +1730,8 @@ export function DealsView() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="align-top text-right">
+                      <TableCell className="align-top text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            onClick={() => void handlePreviewInvoice(deal)}
-                            disabled={previewingId === deal._id}
-                            title="Preview invoice"
-                            aria-label={`Preview invoice for ${deal.name}`}
-                          >
-                            {previewingId === deal._id ? (
-                              <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                              <FileText className="size-4" />
-                            )}
-                          </Button>
                           <Button
                             type="button"
                             variant="ghost"
@@ -1745,17 +1743,36 @@ export function DealsView() {
                           >
                             <Pencil className="size-4" />
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive size-8"
-                            onClick={() => setDeletingDeal(deal)}
-                            title="Delete deal"
-                            aria-label={`Delete ${deal.name}`}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                aria-label={`More actions for ${deal.name}`}
+                              >
+                                <MoreHorizontal className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                disabled={previewingId === deal._id}
+                                onSelect={() => void handlePreviewInvoice(deal)}
+                              >
+                                <FileText className="size-4" />
+                                Preview invoice
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => setDeletingDeal(deal)}
+                              >
+                                <Trash2 className="size-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>

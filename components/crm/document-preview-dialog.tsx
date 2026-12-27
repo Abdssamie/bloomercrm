@@ -31,6 +31,7 @@ export function DocumentPreviewDialog({
   fileName,
 }: DocumentPreviewDialogProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const printButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const handlePrint = () => {
     const frameWindow = iframeRef.current?.contentWindow;
@@ -60,7 +61,14 @@ export function DocumentPreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col">
+      <DialogContent
+        tabIndex={-1}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          printButtonRef.current?.focus();
+        }}
+        className="flex max-h-[90vh] max-w-4xl flex-col"
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? (
@@ -76,16 +84,16 @@ export function DocumentPreviewDialog({
             className="h-[60vh] w-full bg-white"
           />
         </div>
-        <DialogFooter className="gap-2 sm:justify-between">
-          <p className="text-muted-foreground text-xs">
+        <DialogFooter className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-muted-foreground text-xs sm:text-left">
             Use Print to save directly as PDF from your browser.
           </p>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={handleDownload}>
               <Download className="size-4" />
               Download HTML
             </Button>
-            <Button onClick={handlePrint}>
+            <Button ref={printButtonRef} onClick={handlePrint}>
               <Printer className="size-4" />
               Print / Save PDF
             </Button>

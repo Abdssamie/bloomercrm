@@ -13,6 +13,7 @@ import {
   FileSignature,
   FileText,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   Send,
@@ -32,6 +33,13 @@ import {
 import { StatusBadge } from "@/components/crm/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -64,7 +72,6 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import {
   type ContractRenderContext,
-  DEFAULT_CONTRACT_TEMPLATE,
   renderContractHtml,
 } from "@/convex/lib/documentTemplates";
 import type {
@@ -807,6 +814,7 @@ export function ContractsView() {
           version: contract.version,
           signerName: contract.signerName,
           signerEmail: contract.signerEmail,
+          signerType: contract.signerType,
         },
         deal: {
           name: detail.deal.name,
@@ -851,7 +859,7 @@ export function ContractsView() {
             "Active contract template has invalid placeholders. Previewing default template.",
           ),
         );
-        html = renderContractHtml(context, DEFAULT_CONTRACT_TEMPLATE);
+        html = renderContractHtml(context, null);
         usedFallback = true;
       }
 
@@ -989,12 +997,7 @@ export function ContractsView() {
               >
                 Clear filters
               </Button>
-            ) : (
-              <Button onClick={openCreateSheet}>
-                <Plus className="size-4" />
-                New contract
-              </Button>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -1010,7 +1013,7 @@ export function ContractsView() {
                   <TableHead>Signer</TableHead>
                   <TableHead>Version</TableHead>
                   <TableHead>Sent / Signed</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="w-[190px] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1033,8 +1036,10 @@ export function ContractsView() {
 
                   return (
                     <TableRow key={contract._id}>
-                      <TableCell className="min-w-[190px] align-top">
-                        <div className="font-medium">{contract.title}</div>
+                      <TableCell className="max-w-[200px] align-top">
+                        <div className="truncate font-medium" title={contract.title}>
+                          {contract.title}
+                        </div>
                         {(contract.draftStorageId ||
                           contract.signedStorageId) ? (
                           <div className="text-muted-foreground text-xs">
@@ -1047,12 +1052,12 @@ export function ContractsView() {
                         ) : null}
                       </TableCell>
 
-                      <TableCell className="min-w-[170px] align-top">
-                        <div className="text-sm font-medium">
+                      <TableCell className="max-w-[170px] align-top">
+                        <div className="truncate text-sm font-medium" title={deal?.name}>
                           {deal?.name ?? "—"}
                         </div>
                         {brand ? (
-                          <div className="text-muted-foreground text-xs">
+                          <div className="text-muted-foreground truncate text-xs">
                             {brand.name}
                           </div>
                         ) : null}
@@ -1062,31 +1067,34 @@ export function ContractsView() {
                         {formatEnumLabel(contract.contractType)}
                       </TableCell>
 
-                      <TableCell className="align-top">
+                      <TableCell className="align-top whitespace-nowrap">
                         <StatusBadge value={contract.status} />
                       </TableCell>
 
-                      <TableCell className="min-w-[160px] align-top">
+                      <TableCell className="max-w-[160px] align-top">
                         <div className="text-sm">
                           {formatEnumLabel(contract.signerType)}
                         </div>
                         {contract.signerName ? (
-                          <div className="text-muted-foreground text-xs">
+                          <div className="text-muted-foreground truncate text-xs">
                             {contract.signerName}
                           </div>
                         ) : null}
                         {contract.signerEmail ? (
-                          <div className="text-muted-foreground text-xs">
+                          <div
+                            className="text-muted-foreground truncate text-xs"
+                            title={contract.signerEmail}
+                          >
                             {contract.signerEmail}
                           </div>
                         ) : null}
                       </TableCell>
 
-                      <TableCell className="align-top font-mono text-xs">
+                      <TableCell className="align-top font-mono text-xs whitespace-nowrap">
                         {contract.version ?? "1.0"}
                       </TableCell>
 
-                      <TableCell className="min-w-[150px] align-top text-xs">
+                      <TableCell className="align-top text-xs whitespace-nowrap">
                         <div>
                           <span className="text-muted-foreground">Sent: </span>
                           {formatDate(contract.sentAt)}
@@ -1099,8 +1107,44 @@ export function ContractsView() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="align-top text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1">
+                      <TableCell className="align-top text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
+                          {canMarkSent ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 px-2.5 text-xs"
+                              disabled={isBusy}
+                              onClick={() => void handleMarkSent(contract)}
+                              title="Mark sent (also sets parent deal workflow to Contract sent)"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Send className="size-3.5" />
+                              )}
+                              Mark sent
+                            </Button>
+                          ) : canMarkSigned ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 px-2.5 text-xs"
+                              disabled={isBusy}
+                              onClick={() => void handleMarkSigned(contract)}
+                              title="Mark signed (also sets parent deal workflow to Contract signed)"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="size-3.5" />
+                              )}
+                              Mark signed
+                            </Button>
+                          ) : null}
+
                           <Button
                             type="button"
                             variant="ghost"
@@ -1118,96 +1162,71 @@ export function ContractsView() {
                             )}
                           </Button>
 
-                          {canMarkSent ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-8 px-2 text-xs"
-                              disabled={isBusy}
-                              onClick={() => void handleMarkSent(contract)}
-                              title="Mark sent (also sets parent deal workflow to Contract sent)"
-                            >
-                              {isBusy ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <Send className="size-3.5" />
-                              )}
-                              Mark sent
-                            </Button>
-                          ) : null}
-
-                          {canMarkSigned ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-8 px-2 text-xs"
-                              disabled={isBusy}
-                              onClick={() => void handleMarkSigned(contract)}
-                              title="Mark signed (also sets parent deal workflow to Contract signed)"
-                            >
-                              {isBusy ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="size-3.5" />
-                              )}
-                              Mark signed
-                            </Button>
-                          ) : null}
-
-                          {canVoidOrDecline ? (
-                            <>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
-                                className="h-8 px-2 text-xs"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void handleTerminalStatus(contract, "declined")
-                                }
+                                size="icon"
+                                className="size-8"
+                                aria-label={`More actions for ${contract.title}`}
                               >
-                                Decline
+                                <MoreHorizontal className="size-4" />
                               </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2 text-xs"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void handleTerminalStatus(contract, "voided")
-                                }
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canMarkSent && canMarkSigned ? (
+                                <DropdownMenuItem
+                                  disabled={isBusy}
+                                  onSelect={() => void handleMarkSigned(contract)}
+                                >
+                                  <CheckCircle2 className="size-4" />
+                                  Mark signed
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canVoidOrDecline ? (
+                                <>
+                                  <DropdownMenuItem
+                                    disabled={isBusy}
+                                    onSelect={() =>
+                                      void handleTerminalStatus(
+                                        contract,
+                                        "declined",
+                                      )
+                                    }
+                                  >
+                                    Decline
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    disabled={isBusy}
+                                    onSelect={() =>
+                                      void handleTerminalStatus(
+                                        contract,
+                                        "voided",
+                                      )
+                                    }
+                                  >
+                                    Void
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                </>
+                              ) : null}
+                              <DropdownMenuItem
+                                onSelect={() => openEditSheet(contract)}
                               >
-                                Void
-                              </Button>
-                            </>
-                          ) : null}
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            onClick={() => openEditSheet(contract)}
-                            title="Edit contract"
-                            aria-label={`Edit ${contract.title}`}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive size-8"
-                            onClick={() => setDeletingContract(contract)}
-                            title="Delete contract"
-                            aria-label={`Delete ${contract.title}`}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
+                                <Pencil className="size-4" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => setDeletingContract(contract)}
+                              >
+                                <Trash2 className="size-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>

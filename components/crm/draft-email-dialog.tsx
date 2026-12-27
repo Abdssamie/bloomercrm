@@ -62,7 +62,7 @@ function DraftEmailDialogBody({
   const [emailTemplateId, setEmailTemplateId] =
     useState<string>(defaultTemplateId);
   const [goal, setGoal] = useState("");
-  const [includeResearch, setIncludeResearch] = useState(true);
+  const [includeResearch, setIncludeResearch] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState<GeneratedDraftPreview | null>(
     null,

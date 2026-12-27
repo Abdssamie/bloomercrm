@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Globe,
   MailPlus,
+  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -29,6 +30,13 @@ import {
 } from "@/components/crm/empty-state";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -57,12 +65,6 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useWorkspace } from "@/components/workspace-context";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -658,139 +660,95 @@ export function BrandsView() {
           }
         />
       ) : (
-        <div className="rounded-lg border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Reply status</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead>Industry / Region</TableHead>
-                <TableHead>Last interaction</TableHead>
-                <TableHead>Email template</TableHead>
-                <TableHead className="w-[184px] text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((brand) => {
-                const websiteUrl = safeExternalUrl(brand.website);
-                const templateName = brand.emailTemplateId
-                  ? templateNameMap.get(brand.emailTemplateId)
-                  : undefined;
-                const metaParts = [brand.industry, brand.region].filter(
-                  (part): part is string => Boolean(part),
-                );
+        <div className="bg-card overflow-hidden rounded-lg border">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Reply status</TableHead>
+                  <TableHead>Contact</TableHead>
+                  <TableHead className="hidden xl:table-cell">Industry / Region</TableHead>
+                  <TableHead>Last interaction</TableHead>
+                  <TableHead className="hidden 2xl:table-cell">Email template</TableHead>
+                  <TableHead className="w-[88px] text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((brand) => {
+                  const websiteUrl = safeExternalUrl(brand.website);
+                  const templateName = brand.emailTemplateId
+                    ? templateNameMap.get(brand.emailTemplateId)
+                    : undefined;
+                  const metaParts = [brand.industry, brand.region].filter(
+                    (part): part is string => Boolean(part),
+                  );
 
-                return (
-                  <TableRow key={brand._id}>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-medium">{brand.name}</span>
-                        {websiteUrl ? (
-                          <a
-                            href={websiteUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-muted-foreground hover:text-foreground"
-                            aria-label={`Open ${brand.name} website`}
-                          >
-                            <ExternalLink className="size-3.5" />
-                          </a>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge value={brand.status} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge value={brand.replyStatus} />
-                    </TableCell>
-                    <TableCell>
-                      {brand.contactName || brand.contactEmail ? (
-                        <div className="flex flex-col">
-                          <span className="text-sm">
-                            {brand.contactName ?? "—"}
+                  return (
+                    <TableRow key={brand._id}>
+                      <TableCell className="max-w-[200px]">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-medium" title={brand.name}>
+                            {brand.name}
                           </span>
-                          {brand.contactEmail ? (
-                            <span className="text-muted-foreground text-xs">
-                              {brand.contactEmail}
-                            </span>
+                          {websiteUrl ? (
+                            <a
+                              href={websiteUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-muted-foreground hover:text-foreground shrink-0"
+                              aria-label={`Open ${brand.name} website`}
+                            >
+                              <ExternalLink className="size-3.5" />
+                            </a>
                           ) : null}
                         </div>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {metaParts.length > 0 ? (
-                        metaParts.join(" / ")
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(brand.lastInteractionAt)}
-                    </TableCell>
-                    <TableCell>
-                      {templateName ?? (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <TooltipProvider>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <StatusBadge value={brand.status} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <StatusBadge value={brand.replyStatus} />
+                      </TableCell>
+                      <TableCell className="max-w-[220px]">
+                        {brand.contactName || brand.contactEmail ? (
+                          <div className="flex min-w-0 flex-col">
+                            <span className="truncate text-sm">
+                              {brand.contactName ?? "—"}
+                            </span>
+                            {brand.contactEmail ? (
+                              <span
+                                className="text-muted-foreground truncate text-xs"
+                                title={brand.contactEmail}
+                              >
+                                {brand.contactEmail}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden max-w-[180px] truncate xl:table-cell">
+                        {metaParts.length > 0 ? (
+                          <span title={metaParts.join(" / ")}>
+                            {metaParts.join(" / ")}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
+                        {formatDate(brand.lastInteractionAt)}
+                      </TableCell>
+                      <TableCell className="hidden max-w-[160px] truncate 2xl:table-cell">
+                        {templateName ?? (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {brand.contactEmail ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-8"
-                                  onClick={() => {
-                                    void navigator.clipboard
-                                      .writeText(brand.contactEmail ?? "")
-                                      .then(
-                                        () => toast.success("Email copied."),
-                                        () => toast.error("Could not copy email."),
-                                      );
-                                  }}
-                                  aria-label={`Copy email for ${brand.name}`}
-                                >
-                                  <Copy className="size-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Copy email</TooltipContent>
-                            </Tooltip>
-                          ) : null}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-8"
-                                onClick={() => setEnrichTarget(brand)}
-                                aria-label={`Research & enrich ${brand.name}`}
-                              >
-                                <Globe className="size-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Research &amp; enrich</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-8"
-                                onClick={() => setDraftTarget(brand)}
-                                aria-label={`Draft email for ${brand.name}`}
-                              >
-                                <MailPlus className="size-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Draft email</TooltipContent>
-                          </Tooltip>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -800,23 +758,63 @@ export function BrandsView() {
                           >
                             <Pencil className="size-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-muted-foreground hover:text-destructive size-8"
-                            onClick={() => setDeleteTarget(brand)}
-                            aria-label={`Delete ${brand.name}`}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                aria-label={`More actions for ${brand.name}`}
+                              >
+                                <MoreHorizontal className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {brand.contactEmail ? (
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    void navigator.clipboard
+                                      .writeText(brand.contactEmail ?? "")
+                                      .then(
+                                        () => toast.success("Email copied."),
+                                        () => toast.error("Could not copy email."),
+                                      );
+                                  }}
+                                >
+                                  <Copy className="size-4" />
+                                  Copy email
+                                </DropdownMenuItem>
+                              ) : null}
+                              <DropdownMenuItem
+                                onSelect={() => setEnrichTarget(brand)}
+                              >
+                                <Globe className="size-4" />
+                                Research &amp; enrich
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() => setDraftTarget(brand)}
+                              >
+                                <MailPlus className="size-4" />
+                                Draft email
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => setDeleteTarget(brand)}
+                              >
+                                <Trash2 className="size-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
-                      </TooltipProvider>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
 
           {!isSearching &&
           (listResult.status === "CanLoadMore" ||

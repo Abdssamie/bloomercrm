@@ -382,7 +382,7 @@ export function BrandPortalView({ slug }: { slug: string }) {
                       </div>
 
                       <div className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between border-b pb-2">
+                        <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">
                             Brand investment
                           </span>

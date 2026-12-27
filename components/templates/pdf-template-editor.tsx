@@ -416,7 +416,7 @@ function PdfTemplateEditorForm({
             className="flex flex-1 flex-col"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-              <TabsList className="h-8">
+              <TabsList variant="pill" className="h-8">
                 <TabsTrigger value="html" className="text-xs">
                   HTML
                 </TabsTrigger>

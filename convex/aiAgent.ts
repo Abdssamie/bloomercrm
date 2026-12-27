@@ -31,7 +31,7 @@ import { aiDraftAudienceValidator } from "./lib/validators";
 
 const firecrawl = new FirecrawlClient(components.firecrawl);
 
-const GEMINI_MODEL_ID = "gemini-helium";
+const GEMINI_MODEL_ID = "gemini-3-flash-preview";
 const LLM_TIMEOUT_MS = 20_000;
 const MAX_SCRAPE_CHARS = 3_500;
 const MAX_TOTAL_RESEARCH_CHARS = 8_000;

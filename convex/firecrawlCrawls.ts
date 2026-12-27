@@ -25,7 +25,7 @@ import {
 
 const firecrawl = new FirecrawlClient(components.firecrawl);
 
-const GEMINI_MODEL_ID = "gemini-helium";
+const GEMINI_MODEL_ID = "gemini-3-flash-preview";
 const DEFAULT_LIST_LIMIT = 15;
 const MAX_LIST_LIMIT = 25;
 export const DEFAULT_CRAWL_PAGES = 10;

@@ -437,22 +437,12 @@ export function AiDraftsTab({
             title={
               statusFilter !== "all"
                 ? "No matching email drafts"
-                : "No AI email drafts yet"
+                : "No email drafts yet"
             }
             description={
               statusFilter !== "all"
                 ? "Switch the status filter to inspect other drafts."
-                : "Generate tailored outreach drafts from any Brand or Creator row and review or send them here."
-            }
-            action={
-              <div className="flex items-center gap-2">
-                <Button asChild size="sm">
-                  <Link href="/brands">Browse brands</Link>
-                </Button>
-                <Button asChild size="sm" variant="outline">
-                  <Link href="/creators">Browse creators</Link>
-                </Button>
-              </div>
+                : "Use Draft for brand or Draft for creator above to generate tailored outreach drafts, then review or send them here."
             }
           />
         ) : (

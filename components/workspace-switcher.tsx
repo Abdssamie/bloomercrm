@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { CurrencySelect } from "@/components/crm/currency-select";
 import { useWorkspace } from "@/components/workspace-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,7 @@ export function WorkspaceSwitcher() {
                 size="lg"
                 data-tour="workspace-switcher"
                 tooltip={activeWorkspace?.name ?? "Workspaces"}
+                aria-label={`Switch workspace: ${activeWorkspace?.name ?? "Workspaces"}`}
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
               >
                 <div className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
@@ -203,12 +205,11 @@ export function WorkspaceSwitcher() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="workspace-currency">Default currency</Label>
-              <Input
+              <CurrencySelect
                 id="workspace-currency"
                 value={currencyCode}
-                onChange={(event) => setCurrencyCode(event.target.value)}
-                placeholder="EUR"
-                maxLength={3}
+                onValueChange={setCurrencyCode}
+                ariaLabel="Default currency"
               />
             </div>
             <DialogFooter>

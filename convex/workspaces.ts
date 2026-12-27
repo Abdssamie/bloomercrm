@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import { authKit } from "./auth";
 import {
   applyClearFields,
   omitUndefined,
@@ -36,9 +37,21 @@ async function generateUniqueSlug(
   return `${base}-${suffix}`;
 }
 
+function nonEmptyTrimmed(value: string | null | undefined): string {
+  return value?.trim() ?? "";
+}
+
+function isPlaceholderName(value: string): boolean {
+  return value === "" || value === "Team Member";
+}
+
 export const syncCurrentUser = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: {
+    email: v.optional(v.string()),
+    name: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx);
     const now = Date.now();
     const existing = await ctx.db
@@ -46,14 +59,43 @@ export const syncCurrentUser = mutation({
       .withIndex("by_auth_id", (q) => q.eq("authId", identity.subject))
       .unique();
 
-    const email = identity.email ?? "";
-    const name = identity.name ?? (email || "Team Member");
+    const authUser = await authKit.getAuthUser(ctx);
+    const authUserName = [authUser?.firstName, authUser?.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    const email =
+      nonEmptyTrimmed(authUser?.email) ||
+      nonEmptyTrimmed(identity.email) ||
+      nonEmptyTrimmed(args.email) ||
+      nonEmptyTrimmed(existing?.email);
+
+    const candidateName =
+      nonEmptyTrimmed(authUserName) ||
+      nonEmptyTrimmed(authUser?.name) ||
+      nonEmptyTrimmed(identity.name) ||
+      nonEmptyTrimmed(args.name);
+
+    const existingName = nonEmptyTrimmed(existing?.name);
+    const name = !isPlaceholderName(candidateName)
+      ? candidateName
+      : !isPlaceholderName(existingName)
+        ? existingName
+        : email || "Team Member";
+
+    const avatarUrl =
+      nonEmptyTrimmed(authUser?.profilePictureUrl) ||
+      nonEmptyTrimmed(identity.pictureUrl) ||
+      nonEmptyTrimmed(args.avatarUrl) ||
+      nonEmptyTrimmed(existing?.avatarUrl) ||
+      undefined;
 
     if (existing) {
       await ctx.db.patch("users", existing._id, {
-        email: email || existing.email,
-        name: name || existing.name,
-        avatarUrl: identity.pictureUrl ?? existing.avatarUrl,
+        email,
+        name,
+        avatarUrl,
         updatedAt: now,
       });
       return existing._id;
@@ -63,7 +105,7 @@ export const syncCurrentUser = mutation({
       authId: identity.subject,
       email,
       name,
-      avatarUrl: identity.pictureUrl,
+      avatarUrl,
       createdAt: now,
       updatedAt: now,
     });

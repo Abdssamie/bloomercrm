@@ -135,6 +135,7 @@ function NavMainContent({
                     <CollapsibleTrigger asChild>
                       <SidebarMenuButton
                         tooltip={item.title}
+                        aria-label={item.title}
                         className="cursor-pointer"
                       >
                         {item.icon && <item.icon />}
@@ -173,7 +174,7 @@ function NavMainContent({
                     isActive={isCurrent}
                     data-tour={item.dataTour}
                   >
-                    <Link href={item.url}>
+                    <Link href={item.url} aria-label={item.title}>
                       {item.icon && <item.icon />}
                       <span>{item.title}</span>
                     </Link>

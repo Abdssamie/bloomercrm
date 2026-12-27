@@ -919,7 +919,7 @@ export const saveEmailDraftInternal = internalMutation({
       subject,
       body,
       status: "draft",
-      model: "gemini-helium",
+      model: "gemini-3-flash-preview",
       createdByUserId: args.userId,
       updatedAt: Date.now(),
     });

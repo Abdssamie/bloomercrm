@@ -18,7 +18,7 @@ export function TourTooltip({
   return (
     <div
       {...tooltipProps}
-      className="bg-card text-card-foreground border-border w-[320px] max-w-[calc(100vw-2rem)] rounded-xl border p-4 shadow-lg"
+      className="bg-card text-card-foreground border-border w-[360px] max-w-[calc(100vw-2rem)] rounded-xl border p-4 shadow-lg"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">

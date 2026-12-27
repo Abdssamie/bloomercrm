@@ -178,7 +178,10 @@ export function PdfTemplatesTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Select value={kindFilter} onValueChange={setKindFilter}>
-            <SelectTrigger className="h-9 w-[160px]">
+            <SelectTrigger
+              className="h-9 w-[160px]"
+              aria-label="Filter document templates by kind"
+            >
               <SelectValue placeholder="All kinds" />
             </SelectTrigger>
             <SelectContent>
@@ -234,27 +237,7 @@ export function PdfTemplatesTab({
               ? `No ${kindFilter} templates yet`
               : "No document templates yet"
           }
-          description="Seed the built-in invoice and contract templates or create a custom HTML/CSS template."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                variant="outline"
-                onClick={() => void handleSeedDefaults()}
-                disabled={seeding || !canManageTemplates}
-              >
-                <FilePlus2 className="size-4" />
-                Seed defaults
-              </Button>
-              {canManageTemplates ? (
-                <Button asChild>
-                  <Link href="/templates/documents/new">
-                    <Plus className="size-4" />
-                    New template
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
-          }
+          description="Use Seed defaults or New template above to create your first HTML/CSS invoice or contract template."
         />
       ) : (
         <div className="rounded-lg border">

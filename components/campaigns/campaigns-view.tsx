@@ -20,6 +20,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
+import { CurrencySelect } from "@/components/crm/currency-select";
 import {
   CrmEmptyState,
   WorkspaceAuthGate,
@@ -312,14 +313,12 @@ function CampaignFormSheetContent({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="campaign-currency">Currency code</Label>
-            <Input
+            <CurrencySelect
               id="campaign-currency"
               value={form.currencyCode}
-              onChange={(event) =>
-                updateField("currencyCode", event.target.value)
-              }
-              placeholder="EUR"
-              maxLength={3}
+              onValueChange={(value) => updateField("currencyCode", value)}
+              className="w-full"
+              ariaLabel="Currency code"
             />
           </div>
         </div>

@@ -23,5 +23,5 @@
 ## 5. Verification & Build Break Log
 
 - [x] 5.1 Run `npx convex codegen && pnpm typecheck && pnpm lint && npx next build` and confirm zero errors or warnings.
-- [ ] 5.2 Smoke-check Demo Sandbox creation, empty-workspace seeding, non-empty seed refusal, non-demo reset refusal, live seeded Brand Shortlist Portal access, and React Joyride tour rendering in light and dark modes without hydration errors.
+- [x] 5.2 Smoke-check Demo Sandbox creation, empty-workspace seeding, non-empty seed refusal, non-demo reset refusal, live seeded Brand Shortlist Portal access, and React Joyride tour rendering in light and dark modes without hydration errors.
 - [x] 5.3 Update `hackathon.md` from checked-in evidence (keeping zero personal emails/secrets and passing the redaction scan).

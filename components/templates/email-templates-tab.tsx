@@ -154,7 +154,10 @@ export function EmailTemplatesTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Select value={audienceFilter} onValueChange={setAudienceFilter}>
-            <SelectTrigger className="h-9 w-[160px]">
+            <SelectTrigger
+              className="h-9 w-[160px]"
+              aria-label="Filter email templates by audience"
+            >
               <SelectValue placeholder="All audiences" />
             </SelectTrigger>
             <SelectContent>

@@ -25,7 +25,7 @@ import {
 import { createCrmTools } from "./crmAgentTools";
 import { requireWorkspaceMember } from "./lib/auth";
 
-const GEMINI_MODEL_ID = "gemini-helium";
+const GEMINI_MODEL_ID = "gemini-3-flash-preview";
 const MAX_THREADS_LIST = 50;
 const MAX_PROMPT_LENGTH = 8_000;
 const DEFAULT_THREAD_TITLE = "New chat";
