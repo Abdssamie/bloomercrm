@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { authKit } from "./auth";
+import { seedWorkspaceFixtures } from "./demoSandbox";
 import {
   applyClearFields,
   omitUndefined,
@@ -185,6 +186,8 @@ export const create = mutation({
       joinedAt: now,
     });
 
+    await seedWorkspaceFixtures(ctx, workspaceId, user._id);
+
     return workspaceId;
   },
 });
@@ -220,6 +223,8 @@ export const ensureDefault = mutation({
       role: "owner",
       joinedAt: now,
     });
+
+    await seedWorkspaceFixtures(ctx, workspaceId, user._id);
 
     return workspaceId;
   },
