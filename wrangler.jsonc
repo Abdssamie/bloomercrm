@@ -10,5 +10,11 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "routes": [
+    {
+      "pattern": "bloomshine.abdessamie.dev",
+      "custom_domain": true
+    }
+  ]
 }

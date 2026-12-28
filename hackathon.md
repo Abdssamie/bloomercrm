@@ -3,7 +3,7 @@
 - **Project:** Bloomshine Revenue Ops
 - **Event:** Build Break
 - **What it does:** Influencer agency revenue operations CRM built with Next.js, shadcn/ui, Convex, WorkOS AuthKit, Firecrawl, Treg, Composio, Supermemory, and Sentry for managing brands, campaigns, creators, live brand shortlist portals, deals, contracts, tasks, email templates, AI-enriched research/drafting, invoicing, and connected Gmail/Outlook inboxes.
-- **Live app:** https://bloomshine-crm.abdessamie-elmoubarki.workers.dev
+- **Live app:** https://bloomshine.abdessamie.dev
 - **Repo:** https://github.com/Abdssamie/bloomercrm
 - **Frontend:** Other (Cloudflare Workers via @opennextjs/cloudflare)
 - **Convex deployment:** https://calculating-ermine-469.eu-west-1.convex.cloud
